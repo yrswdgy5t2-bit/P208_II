@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>P208_II</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, sport : un tableau de bord de voiture façon iOS
+   IDEA le compte-tours d'une sportive, vu dans une appli Apple
+   PICTURE grand anneau de compte-tours vivant, régime au centre
+   COLOUR noir profond, cartes graphite, blanc, rouge course #ff3b30, vert état
+   TYPE Inter Tight (chiffres larges) + police système Apple
+   LAYOUT téléphone : compte-tours, connexion, volume, moteur, réglages ; large : compte-tours à gauche, réglages à droite */
+:root{color-scheme:dark;--bg:#000;--card:#141416;--card2:#1c1c1f;--line:#2a2a2e;--ink:#f5f5f7;--mute:#8e8e93;--red:#ff3b30;--red2:#ff6a3d;--ok:#30d158;--amber:#ffb340}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter Tight",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.num{font-family:"Inter Tight",-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px 14px}
+.brand{font:700 26px/1.05 "Inter Tight",-apple-system,sans-serif;letter-spacing:-.02em;margin:0}
+.brand small{display:block;font:500 13px/1.3 -apple-system,sans-serif;color:var(--mute);letter-spacing:0;margin-top:4px}
+.conn{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--red);color:#fff;font-weight:600;cursor:pointer;white-space:nowrap}
+.conn.on{background:var(--card2);color:var(--ink)}
+.conn .dot{width:8px;height:8px;border-radius:50%;background:#fff}
+.conn.on .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start}.gauge-card{position:sticky;top:12px}}
+.card{background:var(--card);border-radius:22px;padding:18px}
+.gauge-card{background:radial-gradient(120% 90% at 50% 0%,#1d1d21 0%,#0b0b0c 70%);padding:14px 14px 18px}
+.fig{position:relative;aspect-ratio:1/0.86;max-height:440px;margin:0 auto}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.readout{position:absolute;left:0;right:0;top:44%;transform:translateY(-50%);text-align:center;pointer-events:none}
+.rpm{font-size:clamp(54px,15vw,88px);font-weight:800;line-height:1}
+.unit{color:var(--mute);font-size:13px;margin-top:2px}
+.state{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:6px 12px;border-radius:14px;background:#ffffff12;font-size:13px;font-weight:600}
+.state i{width:7px;height:7px;border-radius:50%;background:var(--mute)}
+.state.run i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.state.gas i{background:var(--red)}
+.state.shift i{background:var(--amber)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.stat{background:#ffffff0a;border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-size:20px;font-weight:700}
+.stat span{font-size:13px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);text-align:center;margin:10px 0 0}
+</style>
+<div class="wrap">
+  <header class="top">
+    <h1 class="brand">P208_II<small id="sub">Peugeot 208 · aperçu, non connecté</small></h1>
+    <button class="conn" id="conn" type="button"><span class="dot"></span><span id="connTxt">Connecter</span></button>
+  </header>
+
+  <div class="grid">
+    <section class="card gauge-card" aria-label="Compte-tours">
+      <div class="fig"><svg id="gauge" aria-hidden="true"></svg>
+        <div class="readout">
+          <div class="rpm num" id="rpm">800</div>
+          <div class="unit">tr/min</div>
+          <div class="state" id="state"><i></i><span id="stateTxt">Moteur arrêté</span></div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><b class="num" id="sLoad">–</b><span>Charge</span></div>
+        <div class="stat"><b class="num" id="sBus">–</b><span>Trames/s</span></div>
+        <div class="stat"><b class="num" id="sCut">–</b><span>Coupures</span></div>
+      </div>
+      <p class="note" id="note">Aperçu animé. Appuie sur Connecter près de la voiture déverrouillée.</p>
+    </section>
+
+<style>
+.side{display:grid;gap:14px}
+.h{font:700 20px/1.1 "Inter Tight",-apple-system,sans-serif;letter-spacing:-.02em;margin:0 0 12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.vol{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px}
+.big{font-size:34px;font-weight:800;min-width:3.2ch;text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--red) 0 var(--p),#3a3a3e var(--p) 100%)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--red) 0 var(--p),#3a3a3e var(--p) 100%)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;margin-top:-10px;box-shadow:0 2px 8px #0008}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff}
+input[type=range]:focus-visible{outline:2px solid var(--red2);outline-offset:4px;border-radius:8px}
+.mute{width:44px;height:44px;border-radius:50%;border:0;background:var(--card2);display:grid;place-items:center;cursor:pointer}
+.mute svg{width:22px;height:22px;fill:currentColor}
+.mute.on{background:var(--red);color:#fff}
+.engines{display:grid;gap:8px}
+.eng{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:0 16px;border-radius:14px;border:0;background:var(--card2);text-align:left;cursor:pointer;font-weight:600}
+.eng em{font-style:normal;color:var(--mute);font-weight:500;font-size:13px;white-space:nowrap}
+.eng.sel{background:#fff;color:#000}
+.eng.sel em{color:#555}
+.set{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--line)}
+.set:first-of-type{border-top:0;padding-top:0}
+.set label{font-weight:600}
+.set .val{color:var(--mute);font-size:15px;white-space:nowrap}
+.set p{margin:0;color:var(--mute);font-size:13px}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:8px}
+.act{min-height:48px;border-radius:14px;border:0;background:var(--card2);font-weight:600;cursor:pointer}
+.act.red{background:var(--red);color:#fff}
+.act:active,.eng:active,.conn:active,.mute:active{transform:scale(.97)}
+.act:focus-visible,.eng:focus-visible,.conn:focus-visible,.mute:focus-visible{outline:2px solid var(--red2);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;background:#2c2c2e;padding:12px 18px;border-radius:16px;font-size:15px;transition:.25s;pointer-events:none;max-width:calc(100% - 32px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.help{font-size:13px;color:var(--mute)}
+.help a{color:var(--ink)}
+</style>
+    <div class="side">
+      <section class="card" aria-labelledby="hv">
+        <div class="row"><h2 class="h" id="hv">Volume</h2></div>
+        <div class="vol">
+          <button class="mute" id="mute" type="button" aria-label="Couper le son" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>
+          </button>
+          <input type="range" id="vol" min="0" max="100" step="1" value="80" aria-label="Volume">
+          <span class="big num" id="volV">80</span>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="he">
+        <h2 class="h" id="he">Son moteur</h2>
+        <div class="engines" id="engines"></div>
+      </section>
+
+      <section class="card" aria-labelledby="hr">
+        <h2 class="h" id="hr">Caractère</h2>
+        <div id="sets"></div>
+      </section>
+
+      <section class="card" aria-labelledby="ha">
+        <h2 class="h" id="ha">Actions</h2>
+        <div class="acts">
+          <button class="act red" id="test" type="button">Tester le démarrage</button>
+          <button class="act" id="demo" type="button">Mode démo</button>
+          <button class="act" id="reset" type="button">Réglages d'usine</button>
+        </div>
+        <p class="help" id="help">Sur iPhone, ouvre cette page dans l'appli gratuite <a href="https://apps.apple.com/app/id1492822055">Bluefy</a> : Safari ne gère pas le Bluetooth. Fonctionne en même temps que CarPlay.</p>
+      </section>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const $=id=>document.getElementById(id);
+const S={rpm:800,run:0,st:'lift',load:-1,mode:0,vol:80,eng:0,mute:0,flare:1300,cabin:3800,dyn:35,loud:16,idle:130,bus:0,cut:0};
+let names=['BMW E36 (6 cyl. en ligne 2.5)','Ferrari 458 (V8)','Lamborghini Murcielago SV (V12)','Lexus LFA (V10)'];
+let IDLE=800,LIM=4200,MAX=5000,dev=null,rx=null,live=false,buf='',editing=0;
+const SETS=[
+ {k:'flare',l:'Coup de gaz au démarrage',min:0,max:2500,step:50,f:v=>v==0?'Désactivé':'+'+v+' tr/min',p:'Le petit surrégime quand tu démarres.'},
+ {k:'loud',l:'Présence',min:10,max:60,step:1,f:v=>(v/10).toFixed(1).replace('.',',')+'×',p:'1,6 = discret et réaliste. Plus haut = plus rugueux.'},
+ {k:'dyn',l:'Réaction à l\'accélérateur',min:0,max:80,step:1,f:v=>v+' %',p:'Écart de volume entre croisière et pied au plancher.'},
+ {k:'cabin',l:'Étouffement habitacle',min:2000,max:8000,step:100,f:v=>v>=8000?'Aucun':(v/1000).toFixed(1).replace('.',',')+' kHz',p:'Plus bas = son plus feutré, comme derrière le tablier.'},
+ {k:'idle',l:'Ralenti',min:50,max:250,step:5,f:v=>(v/100).toFixed(2).replace('.',',')+'×',p:'Présence du son moteur au ralenti.'}];
+$('sets').innerHTML=SETS.map(s=>`<div class="set"><div class="row"><label for="s_${s.k}">${s.l}</label><span class="val num" id="v_${s.k}"></span></div><input type="range" id="s_${s.k}" min="${s.min}" max="${s.max}" step="${s.step}"><p>${s.p}</p></div>`).join('');
+
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),2200)};
+const fill=r=>r.style.setProperty('--p',((r.value-r.min)/(r.max-r.min)*100)+'%');
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// --- compte-tours ---
+const g=$('gauge');const A0=-225,A1=45;
+const ang=r=>A0+(A1-A0)*Math.min(Math.max(r/MAX,0),1);
+const pt=(cx,cy,R,a)=>[cx+R*Math.cos(a*Math.PI/180),cy+R*Math.sin(a*Math.PI/180)];
+const arc=(cx,cy,R,a,b)=>{const[x0,y0]=pt(cx,cy,R,a),[x1,y1]=pt(cx,cy,R,b);return`M${x0} ${y0}A${R} ${R} 0 ${b-a>180?1:0} 1 ${x1} ${y1}`};
+let shown=800;
+const draw=()=>{const W=g.clientWidth,H=g.clientHeight;if(!W)return;const cx=W/2,cy=H*0.53,R=Math.min(W,H*1.12)*0.42,sw=Math.max(10,R*0.085);
+ let t='<defs><linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="#fff"/><stop offset=".62" stop-color="#ff8a4c"/><stop offset="1" stop-color="#ff3b30"/></linearGradient></defs>';
+ t+=`<path d="${arc(cx,cy,R,A0,A1)}" stroke="#ffffff14" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
+ t+=`<path d="${arc(cx,cy,R,ang(LIM),A1)}" stroke="#ff3b3055" stroke-width="${sw}" fill="none"/>`;
+ const a=ang(shown);if(a>A0+0.5)t+=`<path d="${arc(cx,cy,R,A0,a)}" stroke="url(#gr)" stroke-width="${sw}" fill="none" stroke-linecap="round"/>`;
+ for(let r=0;r<=MAX;r+=500){const k=r%1000==0,[x0,y0]=pt(cx,cy,R-sw*0.9,ang(r)),[x1,y1]=pt(cx,cy,R-sw*(k?1.9:1.4),ang(r));
+  t+=`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${r>=LIM?'#ff3b30':'#ffffff66'}" stroke-width="${k?2.5:1.5}" stroke-linecap="round"/>`;
+  if(k&&W>300){const[lx,ly]=pt(cx,cy,R-sw*3.1,ang(r));t+=`<text x="${lx}" y="${ly}" fill="${r>=LIM?'#ff6a5e':'#8e8e93'}" font-size="14" font-weight="600" text-anchor="middle" dominant-baseline="middle" font-family="Inter Tight,system-ui">${r/1000}</text>`}}
+ const[nx,ny]=pt(cx,cy,R,a);t+=`<circle cx="${nx}" cy="${ny}" r="${sw*0.62}" fill="#fff" stroke="#000" stroke-width="2"/>`;
+ g.innerHTML=t};
+const ro=new ResizeObserver(draw);ro.observe(g);
+const tick=()=>{const target=S.rpm;shown+=(target-shown)*0.25;if(Math.abs(target-shown)<1)shown=target;$('rpm').textContent=Math.round(shown/10)*10;draw();requestAnimationFrame(tick)};
+
+// --- rendu de l'état ---
+const render=()=>{
+ const st=$('state');const run=+S.run;st.className='state'+(run?(S.st=='gas'?' gas':S.st=='shift'?' shift':' run'):'');
+ $('stateTxt').textContent=S.mode==1?'Démo automatique':!run?'Moteur arrêté':S.st=='gas'?'Accélération':S.st=='shift'?'Passage de vitesse':'Moteur en marche';
+ $('sLoad').textContent=S.load<0?'–':S.load+' %';$('sBus').textContent=live?S.bus:'–';$('sCut').textContent=live?S.cut:'–';
+ if(editing<Date.now()){
+  $('vol').value=S.vol;$('volV').textContent=S.vol;fill($('vol'));
+  for(const s of SETS){const r=$('s_'+s.k);r.value=s.k=='cabin'&&(S.cabin==0||S.cabin>=8000)?8000:S[s.k];$('v_'+s.k).textContent=s.f(+r.value);fill(r)}}
+ const m=$('mute');m.classList.toggle('on',!!+S.mute);m.setAttribute('aria-pressed',!!+S.mute);
+ $('demo').textContent=S.mode==1?'Mode voiture':'Mode démo';
+ $('engines').innerHTML=names.map((n,i)=>{const p=n.match(/^(.*?)\s*\((.*)\)$/);return`<button class="eng${i==S.eng?' sel':''}" type="button" data-e="${i}"><span>${esc(p?p[1]:n)}</span><em>${esc(p?p[2]:'')}</em></button>`}).join('');
+};
+
+// --- Bluetooth ---
+const enc=new TextEncoder();let q=[],busy=false;
+const send=async c=>{if(!live){toast('Aperçu : connecte-toi pour régler la voiture');return}q.push(c);if(busy)return;busy=true;
+ while(q.length){const m=q.splice(0).join(';')+'\n';try{rx.writeValueWithoutResponse?await rx.writeValueWithoutResponse(enc.encode(m)):await rx.writeValue(enc.encode(m))}catch(e){}}busy=false};
+const thr={};const sendT=(k,v)=>{editing=Date.now()+900;clearTimeout(thr[k]);thr[k]=setTimeout(()=>send(k+'='+v),70)};
+const onData=e=>{buf+=new TextDecoder().decode(e.target.value);let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);
+ try{const d=JSON.parse(line);if(d.t=='info'){names=d.eng;IDLE=d.idle;LIM=d.lim;MAX=Math.ceil((d.lim+800)/1000)*1000}else Object.assign(S,d);render()}catch(x){}}};
+const setLive=on=>{live=on;$('conn').classList.toggle('on',on);$('connTxt').textContent=on?'Connecté':'Connecter';
+ $('sub').textContent=on?'Peugeot 208 · en direct':'Peugeot 208 · aperçu, non connecté';
+ $('note').textContent=on?'Réglages enregistrés dans le boîtier automatiquement.':'Aperçu animé. Appuie sur Connecter près de la voiture déverrouillée.';render()};
+const connect=async()=>{
+ if(live){try{dev.gatt.disconnect()}catch(e){}return}
+ if(!navigator.bluetooth){toast('Bluetooth indisponible ici : ouvre la page dans Bluefy');return}
+ try{dev=dev||await navigator.bluetooth.requestDevice({filters:[{services:[NUS]}],optionalServices:[NUS]});
+  dev.addEventListener('gattserverdisconnected',()=>{setLive(false);toast('Déconnecté');retry()});
+  await link();toast('Connecté à P208_II')}catch(e){toast(e.name=='NotFoundError'?'Aucun boîtier choisi':'Connexion impossible : la voiture est-elle déverrouillée ?')}};
+const link=async()=>{const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(NUS);rx=await svc.getCharacteristic(RX);const tx=await svc.getCharacteristic(TX);
+ tx.addEventListener('characteristicvaluechanged',onData);await tx.startNotifications();setLive(true);send('info')};
+let tries=0;const retry=async()=>{if(!dev||tries>5)return;tries++;await new Promise(r=>setTimeout(r,1500));try{await link();tries=0;toast('Reconnecté')}catch(e){retry()}};
+
+// --- commandes ---
+$('conn').addEventListener('click',connect);
+$('vol').addEventListener('input',e=>{const v=+e.target.value;S.vol=v;$('volV').textContent=v;fill(e.target);sendT('vol',v)});
+$('mute').addEventListener('click',()=>{S.mute=+S.mute?0:1;render();send('mute='+S.mute)});
+$('engines').addEventListener('click',e=>{const b=e.target.closest('.eng');if(!b)return;S.eng=+b.dataset.e;render();send('eng='+S.eng)});
+for(const s of SETS){$('s_'+s.k).addEventListener('input',e=>{let v=+e.target.value;$('v_'+s.k).textContent=s.f(v);fill(e.target);S[s.k]=v;sendT(s.k,s.k=='cabin'&&v>=8000?0:v)})}
+$('test').addEventListener('click',()=>{if(!live){S.run=1;flareSim=performance.now();toast('Aperçu du coup de gaz');return}send('test=1');toast('Coup de gaz envoyé')});
+$('demo').addEventListener('click',()=>{send('mode='+(S.mode==1?0:1))});
+let armed=0;$('reset').addEventListener('click',e=>{if(!live){toast('Aperçu : connecte-toi d\'abord');return}
+ if(Date.now()>armed){armed=Date.now()+3000;e.target.textContent='Confirmer ?';setTimeout(()=>e.target.textContent='Réglages d\'usine',3000);return}
+ send('reset=1');e.target.textContent='Réglages d\'usine';toast('Réglages d\'usine au prochain démarrage')});
+
+// --- aperçu animé (sans connexion) ---
+let flareSim=0;const t0=performance.now();
+const sim=()=>{if(!live){const t=(performance.now()-t0)/1000;let r=IDLE+12*Math.sin(t*7);
+  if(flareSim){const d=(performance.now()-flareSim)/1000;r+=d<.22?S.flare*(d/.22):S.flare*Math.exp(-(d-.22)/.45);if(d>3)flareSim=0}
+  S.rpm=r;S.run=1;S.st=flareSim?'gas':'lift';render()}};
+setInterval(sim,120);
+render();requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
