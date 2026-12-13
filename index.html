@@ -111,6 +111,16 @@ input[type=range]:focus-visible{outline:2px solid var(--red2);outline-offset:4px
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;background:#2c2c2e;padding:12px 18px;border-radius:16px;font-size:15px;transition:.25s;pointer-events:none;max-width:calc(100% - 32px)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .help{font-size:13px;color:var(--mute)}
+.evs{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.ev{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card2);border-radius:12px;padding:10px 12px}
+.ev i{width:10px;height:10px;border-radius:50%}
+.ev b{font-weight:600;display:block}
+.ev span{font-size:13px;color:var(--mute)}
+.ev em{font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap}
+.ok i{background:var(--ok)}.info i{background:#8e8e93}.bad i{background:var(--red)}.warn i{background:var(--amber)}
+.trip{font-size:13px;color:var(--mute);margin:10px 2px 2px}
+.sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.sum span{background:var(--card2);border-radius:10px;padding:6px 10px;font-size:13px}
 .help a{color:var(--ink)}
 </style>
     <div class="side">
@@ -133,6 +143,12 @@ input[type=range]:focus-visible{outline:2px solid var(--red2);outline-offset:4px
       <section class="card" aria-labelledby="hr">
         <h2 class="h" id="hr">Caractère</h2>
         <div id="sets"></div>
+      </section>
+
+      <section class="card" aria-labelledby="hj">
+        <div class="row"><h2 class="h" id="hj">Journal</h2><button class="act" id="evclr" type="button" style="min-height:36px;padding:0 14px">Effacer</button></div>
+        <div class="sum" id="evsum"></div>
+        <ul class="evs" id="evs"><li class="help">Connecte-toi pour voir les arrêts et coupures enregistrés par le boîtier.</li></ul>
       </section>
 
       <section class="card" aria-labelledby="ha">
@@ -192,6 +208,7 @@ const render=()=>{
  const st=$('state');const run=+S.run;st.className='state'+(run?(S.st=='gas'?' gas':S.st=='shift'?' shift':' run'):'');
  $('stateTxt').textContent=S.mode==1?'Démo automatique':!run?'Moteur arrêté':S.st=='gas'?'Accélération':S.st=='shift'?'Passage de vitesse':'Moteur en marche';
  $('sLoad').textContent=S.load<0?'–':S.load+' %';$('sBus').textContent=live?S.bus:'–';$('sCut').textContent=live?S.cut:'–';
+ if(live&&S.rb!==undefined){const c=['','baisse de tension','plantage','blocage'][S.rr]||'';$('note').textContent=(S.cut==0?'Aucune coupure. ':'')+'Faux arrêts : '+S.fa+' · ratés audio : '+S.au+' · redémarrages du boîtier : '+S.rb+(S.rb>0&&c?' ('+c+')':'')+(S.kmh>=0?' · '+S.kmh+' km/h':'');}
  if(editing<Date.now()){
   $('vol').value=S.vol;$('volV').textContent=S.vol;fill($('vol'));
   for(const s of SETS){const r=$('s_'+s.k);r.value=s.k=='cabin'&&(S.cabin==0||S.cabin>=8000)?8000:S[s.k];$('v_'+s.k).textContent=s.f(+r.value);fill(r)}}
@@ -206,7 +223,7 @@ const send=async c=>{if(!live){toast('Aperçu : connecte-toi pour régler la voi
  while(q.length){const m=q.splice(0).join(';')+'\n';try{rx.writeValueWithoutResponse?await rx.writeValueWithoutResponse(enc.encode(m)):await rx.writeValue(enc.encode(m))}catch(e){}}busy=false};
 const thr={};const sendT=(k,v)=>{editing=Date.now()+900;clearTimeout(thr[k]);thr[k]=setTimeout(()=>send(k+'='+v),70)};
 const onData=e=>{buf+=new TextDecoder().decode(e.target.value);let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);
- try{const d=JSON.parse(line);if(d.t=='info'){names=d.eng;IDLE=d.idle;LIM=d.lim;MAX=Math.ceil((d.lim+800)/1000)*1000}else Object.assign(S,d);render()}catch(x){}}};
+ try{const d=JSON.parse(line);if(d.t=='ev'){renderEv(d);return}if(d.t=='info'){names=d.eng;IDLE=d.idle;LIM=d.lim;MAX=Math.ceil((d.lim+800)/1000)*1000}else Object.assign(S,d);render()}catch(x){}}};
 const setLive=on=>{live=on;$('conn').classList.toggle('on',on);$('connTxt').textContent=on?'Connecté':'Connecter';
  $('sub').textContent=on?'Peugeot 208 · en direct':'Peugeot 208 · aperçu, non connecté';
  $('note').textContent=on?'Réglages enregistrés dans le boîtier automatiquement.':'Aperçu animé. Appuie sur Connecter près de la voiture déverrouillée.';render()};
@@ -219,6 +236,30 @@ const connect=async()=>{
 const link=async()=>{const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(NUS);rx=await svc.getCharacteristic(RX);const tx=await svc.getCharacteristic(TX);
  tx.addEventListener('characteristicvaluechanged',onData);await tx.startNotifications();setLive(true);send('info')};
 let tries=0;const retry=async()=>{if(!dev||tries>5)return;tries++;await new Promise(r=>setTimeout(r,1500));try{await link();tries=0;toast('Reconnecté')}catch(e){retry()}};
+
+// --- journal ---
+const EVT={1:['Moteur arrêté','normal, son coupé volontairement','info'],
+ 2:['Coupure : faux arrêt','le boîtier a cru le moteur coupé alors qu\'il tournait','bad'],
+ 3:['Relais coupés','le calculateur ne répondait plus depuis 15 s','warn'],
+ 4:['Coupure d\'alimentation : baisse de tension','le 5 V a chuté, le boîtier a redémarré','bad'],
+ 5:['Coupure : plantage du programme','le boîtier a redémarré','bad'],
+ 6:['Coupure : programme bloqué','le boîtier a redémarré','bad'],
+ 7:['Courant coupé puis revenu','faux contact, fusible, ou branchement au PC','bad'],
+ 8:['Raté audio','le son a sauté un instant','warn'],
+ 9:['Moteur démarré','','ok']};
+const WHY={1:'trames moteur disparues',2:'calculateur muet',3:'régime à 0'};
+const mmss=s=>Math.floor(s/60)+' min '+String(s%60).padStart(2,'0');
+const renderEv=d=>{const l=d.l.slice().reverse();
+ const cnt=k=>d.l.filter(e=>e[0]==k).length;
+ $('evsum').innerHTML=[['Moteur arrêté',cnt(1)],['Faux arrêts',cnt(2)],['Coupures d\'alim.',cnt(4)+cnt(7)],['Plantages',cnt(5)+cnt(6)],['Ratés audio',cnt(8)]].map(([a,b])=>`<span>${a} : <b>${b}</b></span>`).join('');
+ if(!l.length){$('evs').innerHTML='<li class="help">Aucun événement enregistré.</li>';return}
+ let last=-1,h='';
+ for(const [t,det,rv,sec,rpm] of l){const e=EVT[t]||['Événement '+t,'','info'];
+  if(rv!==last){last=rv;h+=`<li class="trip">${rv==d.rv?'Réveil en cours':'Réveil n° '+rv}</li>`}
+  let sub=e[1];if(t==1&&WHY[det])sub='normal ('+WHY[det]+')';if(t==2&&WHY[det])sub+=' ('+WHY[det]+')';if(t==9&&det==1)sub='en roulant (après une coupure)';
+  h+=`<li class="ev ${e[2]}"><i></i><div><b>${esc(e[0])}</b><span>${esc(sub)}${rpm?' · '+rpm+' tr/min':''}</span></div><em>${mmss(sec)}</em></li>`}
+ $('evs').innerHTML=h};
+$('evclr').addEventListener('click',()=>send('evclr=1'));
 
 // --- commandes ---
 $('conn').addEventListener('click',connect);
