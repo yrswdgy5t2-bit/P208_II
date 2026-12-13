@@ -246,7 +246,8 @@ const EVT={1:['Moteur arrêté','normal, son coupé volontairement','info'],
  6:['Coupure : programme bloqué','le boîtier a redémarré','bad'],
  7:['Courant coupé puis revenu','faux contact, fusible, ou branchement au PC','bad'],
  8:['Raté audio','le son a sauté un instant','warn'],
- 9:['Moteur démarré','','ok']};
+ 9:['Moteur démarré','','ok'],
+ 10:['Apprentissage de l\'arrêt','','info']};
 const WHY={1:'trames moteur disparues',2:'calculateur muet',3:'régime à 0'};
 const mmss=s=>Math.floor(s/60)+' min '+String(s%60).padStart(2,'0');
 const renderEv=d=>{const l=d.l.slice().reverse();
@@ -254,9 +255,9 @@ const renderEv=d=>{const l=d.l.slice().reverse();
  $('evsum').innerHTML=[['Moteur arrêté',cnt(1)],['Faux arrêts',cnt(2)],['Coupures d\'alim.',cnt(4)+cnt(7)],['Plantages',cnt(5)+cnt(6)],['Ratés audio',cnt(8)]].map(([a,b])=>`<span>${a} : <b>${b}</b></span>`).join('');
  if(!l.length){$('evs').innerHTML='<li class="help">Aucun événement enregistré.</li>';return}
  let last=-1,h='';
- for(const [t,det,rv,sec,rpm] of l){const e=EVT[t]||['Événement '+t,'','info'];
+ for(const [t,det,rv,sec,rpm,sil] of l){const e=EVT[t]||['Événement '+t,'','info'];
   if(rv!==last){last=rv;h+=`<li class="trip">${rv==d.rv?'Réveil en cours':'Réveil n° '+rv}</li>`}
-  let sub=e[1];if(t==1&&WHY[det])sub='normal ('+WHY[det]+')';if(t==2&&WHY[det])sub+=' ('+WHY[det]+')';if(t==9&&det==1)sub='en roulant (après une coupure)';
+  let sub=e[1];if(t==1&&WHY[det])sub='normal ('+WHY[det]+')';if(t==2&&WHY[det])sub+=' ('+WHY[det]+(sil?', silence '+(sil/1000).toFixed(2).replace('.',',')+' s':'')+')';if(t==10)sub=det?det+' trame(s) repérée(s), arrêt rapide actif':'aucune trame trouvée, arrêt en 1 s';if(t==9&&det==1)sub='en roulant (après une coupure)';
   h+=`<li class="ev ${e[2]}"><i></i><div><b>${esc(e[0])}</b><span>${esc(sub)}${rpm?' · '+rpm+' tr/min':''}</span></div><em>${mmss(sec)}</em></li>`}
  $('evs').innerHTML=h};
 $('evclr').addEventListener('click',()=>send('evclr=1'));
