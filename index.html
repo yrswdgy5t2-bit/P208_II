@@ -247,7 +247,7 @@ const cloud=async()=>{try{if(!window.claude?.use)return;const[db,user]=await Pro
 const sorted=()=>D.fills.slice().sort((a,b)=>a.km-b.km);
 const segs=()=>{const o=[];let k=null,l=0;for(const f of sorted()){if(k===null){if(f.full)k=f.km;continue}l+=f.l;if(f.full){if(f.km>k)o.push({d:f.d,km:f.km-k,l,c:l/(f.km-k)*100});k=f.km;l=0}}return o};
 const avg=()=>{const s=segs().slice(-5);return s.length?s.reduce((a,x)=>a+x.l,0)/s.reduce((a,x)=>a+x.km,0)*100:D.cons};
-const level=()=>{if(live&&S.fuel>=0)return{l:D.tank*S.fuel/100,src:'mesuré par la voiture',why:'Niveau lu en direct sur la jauge de ta 208, par le boîtier.'};
+const level=()=>{if(live&&S.fuel>=0)return{l:D.tank*S.fuel/100,src:'mesuré par la voiture',why:'Litres envoyés par ta 208 elle-même, lus en direct par le boîtier.'};
  const fs=sorted(),i=fs.map(f=>f.full).lastIndexOf(true),odo=D.odo;let base=null,why='';if(i>=0){base={l:D.tank,km:fs[i].km};why='Calculé depuis ton plein du '+day(fs[i].d).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+', avec '+fr(avg(),1)+' L/100 km.'}
  if(D.box&&(!base||D.box.km>=base.km)){base={l:D.tank*D.box.p/100,km:D.box.km};why=(D.box.m?'Niveau que tu as réglé':'Dernier niveau lu sur ta 208')+(D.box.t?', '+ago(D.box.t):'')+(D.box.m?', moins ce que tu as roulé.':'.')}if(!base)return null;
  let l=base.l;for(const f of fs)if(f.km>base.km)l+=f.l;l-=Math.max(0,(odo??base.km)-base.km)*avg()/100;return{l:Math.min(D.tank,Math.max(0,l)),src:'estimé',why}};
@@ -258,6 +258,16 @@ const addAuto=p=>{const km=p.km??(D.kb&&p.kb>=0?D.kb.o+p.kb-D.kb.k:D.odo),k=Math
  if(D.fills.some(f=>f.id==p.id)||D.del.includes(p.id))return;if(D.fills.some(f=>!f.auto&&Math.abs(f.km-k)<40&&Math.abs(day(f.d)-day(p.d))<2*864e5))return;
  D.fills.push({id:p.id,l:Math.round((p.b-p.a)/100*D.tank*10)/10,km:k,e:0,d:p.d,full:p.b>=93,auto:true});D.box=null;return true};
 const flush=()=>{if(D.odo==null||!D.pend?.length)return 0;const n=D.pend.filter(addAuto).length;D.pend=[];return n};
+// trames que ta 208 envoie d'elle-même : 612 = litres (octet 4, 0,5 L), 552 = kilométrage (octets 5 à 7)
+let B=null,lc=0,lp=null;
+const frame=x=>{const[i,,h]=String(x).split('.');if(!h)return;const b=k=>parseInt(h.substr(k*2,2),16),n=h.length/2;B=B||{};
+ if(i=='612'&&n>=4&&b(3)<255&&b(3)/2<=D.tank*1.25){B.l=b(3)/2;B.t=Date.now()}
+ if(i=='552'&&n>=7){const k=b(4)*65536+b(5)*256+b(6);if(k>0&&k<999999)B.o=k}};
+const native=()=>{if(!B)return;if(B.t&&Date.now()-B.t<9e4){S.fuel=Math.min(100,B.l/D.tank*100);S.fs=1;D.niv=true}if(B.o)S.odo=B.o};
+// après chaque lecture complète : kilométrage, puis plein éventuel (deux lectures stables de suite)
+const readEnd=()=>{if(!B)return;const was=D.odo;native();if(B.o&&(D.odo==null||Math.abs(B.o-D.odo)>=1))setOdo(B.o);else if(B.o&&!D.kb)setOdo(D.odo);
+ if(B.t&&Date.now()-B.t<3e4&&S.mode!=1&&+S.run){const l=B.l;if(D.lref==null)D.lref=l;else if(l-D.lref>=5){lc=lp!=null&&Math.abs(l-lp)<=1?lc+1:0;if(lc>=1&&D.odo!=null){const a=D.lref/D.tank*100,b=l/D.tank*100;if(addAuto({id:'n'+Date.now().toString(36),a,b,d:iso(new Date()),km:D.odo}))toast('Plein détecté : ≈ '+fr(l-D.lref)+' L');D.lref=l;lc=0}}else{D.lref=l;lc=0}lp=l}
+ if(D.odo!=null&&S.fuel>=0&&S.mode!=1)D.box={p:+S.fuel,km:D.odo,t:Date.now()};if(was==null&&flush())toast('Plein détecté et ajouté');save()};
 let FW=0,FWs=false,liveAt=0,dg=null;
 const addBat=(t,v)=>{const d=iso(new Date(t)),b=D.bat.find(x=>x.d==d);if(!b)D.bat=[...D.bat,{d,v,t}].sort((a,b)=>a.d.localeCompare(b.d)).slice(-120);else if(v<b.v){b.v=v;b.t=t}};
 // tensions au repos mesurées par le boîtier : [numéro, heure, millivolts]
@@ -342,7 +352,7 @@ const paint=()=>{
  html('trips',(D.trips||[]).slice(0,40).map(x=>`<div class="ln n"><div><b>${fr(x.km,1)} km</b><span>${new Date(x.t).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} · ${dur(x.s)}</span></div><em>${tc(x)=='–'?'':tc(x)+' L/100'}</em></div>`).join('')||'<p class="m" style="padding:10px 0">Ils apparaîtront ici.</p>');
  const mi=live&&S.mil!=null?Math.round(S.mil):null,nb=mi==null?0:mi&127;
  html('mil',mi==null?`<b>Voyant moteur</b><p class="m">${live?'Pas encore lu. Mets le contact.':'Connecte-toi, contact mis, pour le lire.'}</p>`:mi>127?`<b style="color:var(--amber)">Voyant moteur allumé</b><p class="m">${nb} défaut${nb>1?'s':''} enregistré${nb>1?'s':''}</p>`:`<b>Voyant moteur éteint</b><p class="m">${nb?nb+' défaut(s) en mémoire':'Aucun défaut signalé'}</p>`);
- html('dtcL',!codes?'':codes.n==-2?'<p class="m" style="margin-top:12px">Coupe le moteur (contact mis) pour lire les codes : on ne les lit jamais pendant que le son joue.</p>':codes.n<0?'<p class="m" style="margin-top:12px">Pas de réponse. Mets le contact et réessaie.</p>':!codes.c.length?'<p class="m" style="margin-top:12px">Aucun code défaut.</p>':'<div style="margin-top:8px">'+codes.c.map(c=>`<div class="ln"><div><b class="n">${esc(c)}</b><span>${DTC[c]||'À chercher avec ce code pour ta 208 1.5 BlueHDi'}</span></div></div>`).join('')+'</div>');
+ html('dtcL',!codes?'':codes.n<0?'<p class="m" style="margin-top:12px">Pas de réponse. Mets le contact et réessaie.</p>':!codes.c.length?'<p class="m" style="margin-top:12px">Aucun code défaut.</p>':'<div style="margin-top:8px">'+codes.c.map(c=>`<div class="ln"><div><b class="n">${esc(c)}</b><span>${DTC[c]||'À chercher avec ce code pour ta 208 1.5 BlueHDi'}</span></div></div>`).join('')+'</div>');
  $('scanW').hidden=!scan;if(scan){const on=[];scan.forEach((b,i)=>{for(let k=0;k<32;k++)if(b>>>(31-k)&1)on.push(i*32+k+1)});const nm=on.filter(p=>PN[p]).map(p=>PN[p]),ot=on.filter(p=>!PN[p]&&p%32).map(p=>p.toString(16).toUpperCase().padStart(2,'0'));
   html('scan',esc(nm.join(', '))+(ot.length?`<span class="m" style="display:block;margin-top:8px">Autres codes : ${ot.join(', ')}</span>`:''))}
  const why=['','baisse de tension','plantage','blocage'][S.rr]||'';set('note',!live?'Aperçu. Connecte-toi près de la voiture ouverte.':S.rb!==undefined?'Faux arrêts : '+S.fa+' · ratés audio : '+S.au+' · redémarrages : '+S.rb+' · trames/s : '+S.bus+(S.rb>0&&why?' ('+why+')':''):'En direct');
@@ -353,7 +363,7 @@ const paint=()=>{
  $('fbarW').hidden=sg.length<2;const mx=Math.max(...sg.map(s=>s.c),1);html('fbars',sg.slice(-6).map(s=>`<div><span>${day(s.d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span><i style="width:${s.c/mx*100}%"></i><b>${fr(s.c,1)}</b></div>`).join(''));
  html('fills',sorted().reverse().map(f=>`<button class="ln n" type="button" data-f="${esc(f.id)}"><div><b>${f.auto?'≈ '+fr(f.l):fr(f.l,1)} L${f.full?'':', partiel'}</b><span>${day(f.d).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})} · ${fr(f.km)} km</span></div><em class="${f.auto&&!f.e?'no':''}">${f.e?fr(f.e,2)+' €':f.auto?'Ajouter le prix':''}</em></button>`).join('')||'<p class="m" style="padding:10px 0">Ils apparaîtront ici.</p>');
  const np=D.pend?.length||0;$('pend').hidden=!np;if(np)html('pend',`<span><b>Plein détecté</b><br><span class="m">Indique ton kilométrage pour l'ajouter</span></span><svg class="i"><use href="#chev"/></svg>`);
- set('autoN',D.niv===false?'Ta 208 ne donne pas son niveau : note tes pleins à la main.':D.niv?'Les pleins de plus de 4 L environ sont détectés tout seuls. Touche un plein pour mettre le prix et les litres du ticket.':'La détection automatique des pleins démarre avec le programme 32 ou plus du boîtier, si ta 208 donne son niveau.');
+ set('autoN',D.niv===false?'Ta 208 ne donne pas son niveau : note tes pleins à la main.':D.niv?'Les pleins de plus de 5 L environ s\'ajoutent tout seuls à ta première connexion moteur allumé après la station. Touche un plein pour mettre le prix et les litres du ticket.':'La détection automatique des pleins démarre avec le programme 32 ou plus du boîtier, si ta 208 donne son niveau.');
  // trajets
  const ts=(D.trips||[]).filter(x=>iso(new Date(x.t)).startsWith(ym0)),sm=(a,k)=>a.reduce((p,x)=>p+(x[k]||0),0),tk=sm(ts,'km'),tlk=sm(ts,'lk');
  html('trTop',`<div class="hero n">${fr(tk)} <small>km</small></div><p class="m" style="margin:8px 0 16px">ce mois-ci, en ${ts.length} trajet${ts.length>1?'s':''}</p><div class="three">${K(dur(sm(ts,'s')),'de conduite')+K(sm(ts,'s')>60?fr(tk/(sm(ts,'s')/3600)):'–','km/h moyen')+K(tlk>1?fr(sm(ts,'l')/tlk*100,1):'–','L/100 km')}</div>`);
@@ -402,7 +412,7 @@ const send=async c=>{if(!live){toast('Connecte-toi d\'abord à la voiture');retu
 const thr={},sendT=(k,v)=>{editing=Date.now()+900;clearTimeout(thr[k]);if(live)thr[k]=setTimeout(()=>send(k+'='+v),70)};
 let lt=0,ls=0,wasRun=0,scan=null,codes=null,Ct=0,hotAt=0;
 const CK=['kmb','map','lh','volt','eau','huile','air','fuel','mil','odo','ext','baro'];
-const car=d=>{const f=S.fuel;for(const k of CK)S[k]=d[k];Ct=Date.now();if(d.fuel!=null)D.niv=true;if(d.fuel!=null&&f>=0)S.fuel=f*.9+d.fuel*.1;if(d.odo>0)D.odo=d.odo;else if(d.kmb!=null&&D.odo!=null){if(D.kb&&d.kmb>=D.kb.k)D.odo=Math.max(D.odo,D.kb.o+d.kmb-D.kb.k);else D.kb={k:d.kmb,o:D.odo}}
+const car=d=>{const f=S.fuel;for(const k of CK)S[k]=d[k];Ct=Date.now();S.fs=0;if(d.fuel!=null)D.niv=true;if(d.fuel!=null&&f>=0)S.fuel=f*.9+d.fuel*.1;if(d.fuel==null)native();if(d.odo>0)D.odo=d.odo;else if(d.kmb!=null&&D.odo!=null){if(D.kb&&d.kmb>=D.kb.k)D.odo=Math.max(D.odo,D.kb.o+d.kmb-D.kb.k);else D.kb={k:d.kmb,o:D.odo}}
  if(d.eau>=112&&Date.now()-hotAt>60000){hotAt=Date.now();toast('Moteur très chaud : arrête-toi dès que possible')}};
 const stale=()=>{if(Ct&&Date.now()-Ct>8000){Ct=0;for(const k of CK)delete S[k]}};
 const trip=dt=>{const n=Date.now();if(D.trip&&n-D.trip.n>6e5){if(D.trip.km>.3&&FW<33)D.trips=[D.trip,...D.trips||[]].slice(0,200);D.trip=null}
@@ -411,8 +421,8 @@ const drive=()=>{const t=Date.now(),dt=(t-lt)/1000;lt=t;stale();trip(dt);if(S.mo
   if(S.volt!=null){o.run=+S.run;if(!+S.run&&S.volt>9&&S.volt<13.2)addBat(t,+S.volt)}}if(S.odo==null&&S.kmb==null&&S.mode!=1&&S.kmh>0&&dt<3&&D.odo!=null)D.odo+=S.kmh*dt/3600;if(S.fuel>=0&&D.odo!=null&&S.mode!=1)D.box={p:+S.fuel,km:D.odo,t:Date.now()};
  if(t-ls>30000){ls=t;save()}if(wasRun&&!+S.run&&S.mode!=1)autoPark();wasRun=+S.run};
 const onData=e=>{buf+=dec.decode(e.target.value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);
- try{const d=JSON.parse(line);if(d.t=='ev'){renderEv(d);continue}if(d.t=='scan'){scan=d.b;if(scan.some(x=>x))D.niv=!!(scan[1]>>>17&1);paint();continue}if(d.t=='dtc'){codes=d;paint();continue}if(d.t=='bat'){rests(d.l);paint();continue}if(d.t=='bus'){if(dg){dg.l.push(...d.l);dg.n=d.n;dg.o=d.o;if(d.fin)dg.ok()}continue}if(d.t=='traj'){rides(d.l);paint();continue}if(d.t=='plein'){refuels(d.l);paint();continue}if(d.t=='car'){car(d);paint();continue}if(d.t=='info'){FW=d.fw||0;FWs=true;names=d.eng;IDLE=d.idle;LIM=d.lim;MAX=Math.ceil((d.lim+800)/1000)*1000}else{Object.assign(S,d);drive()}paint()}catch(x){}}};
-const setLive=on=>{live=on;liveAt=Date.now();$('conn').classList.toggle('on',on);set('conn',on?'Connectée':'Connecter');if(!on){wasRun=0;codes=null;Ct=1;stale()}paint()};
+ try{const d=JSON.parse(line);if(d.t=='ev'){renderEv(d);continue}if(d.t=='scan'){scan=d.b;if(scan.some(x=>x))D.niv=D.niv||!!(scan[1]>>>17&1);paint();continue}if(d.t=='dtc'){codes=d;paint();continue}if(d.t=='bat'){rests(d.l);paint();continue}if(d.t=='bus'){d.l.forEach(frame);if(d.fin)readEnd();if(dg){dg.l.push(...d.l);dg.n=d.n;dg.o=d.o;if(d.fin)dg.ok()}if(d.fin)paint();continue}if(d.t=='traj'){rides(d.l);paint();continue}if(d.t=='plein'){refuels(d.l);paint();continue}if(d.t=='car'){car(d);paint();continue}if(d.t=='info'){FW=d.fw||0;FWs=true;names=d.eng;IDLE=d.idle;LIM=d.lim;MAX=Math.ceil((d.lim+800)/1000)*1000}else{Object.assign(S,d);drive()}paint()}catch(x){}}};
+const setLive=on=>{live=on;B=null;lc=0;lp=null;liveAt=Date.now();$('conn').classList.toggle('on',on);set('conn',on?'Connectée':'Connecter');if(!on){wasRun=0;codes=null;Ct=1;stale()}paint()};
 const link=async()=>{const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(NUS);rx=await svc.getCharacteristic(RX);const tx=await svc.getCharacteristic(TX);buf='';dec=new TextDecoder();tx.addEventListener('characteristicvaluechanged',onData);await tx.startNotifications();setLive(true);send('time='+Math.floor(Date.now()/1000)+';info')};
 let tries=0;const retry=async()=>{if(!wanted||tries>5)return;tries++;await new Promise(r=>setTimeout(r,1500));if(!wanted||live)return;try{await link();tries=0;toast('Reconnectée')}catch(e){retry()}};
 const onDrop=()=>{const w=live;setLive(false);if(w){save();autoPark()}if(wanted){toast('Déconnectée');tries=0;retry()}};
@@ -498,7 +508,8 @@ $('photo').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return
  i.onload=()=>{const k=Math.min(1,1100/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;const x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);const cut=x.getImageData(1,1,1,1).data[3]<20;URL.revokeObjectURL(u);photo={src:c.toDataURL(cut?'image/png':'image/jpeg',.85),cut};keep();toast('Photo ajoutée')};i.src=u};
 $('noph').onclick=()=>{photo=null;keep()};
 
-setInterval(()=>{if(!live)paint()},60000);fillSet();pic();route();requestAnimationFrame(tick);cloud();
+setInterval(()=>{if(!live)paint()},60000);
+setInterval(()=>{if(live&&FW>=34&&!dg&&!busy&&(!B?.t||Date.now()-B.t>19000)&&Date.now()-liveAt>1500)send('diag=1')},4000);fillSet();pic();route();requestAnimationFrame(tick);cloud();
 }
 </script>
 </body>
