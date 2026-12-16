@@ -162,6 +162,8 @@ dialog::backdrop{background:#000a}dialog form{display:grid;gap:14px}@media(min-w
 
   <section class="pg" data-p="trajets" hidden>
     <div class="box" id="trTop"></div>
+    <div id="pfW"><h2 class="t">Depuis le dernier plein</h2><div class="box" id="pfTop"></div></div>
+    <div id="pbW"><h2 class="t">Consommation entre les pleins</h2><div class="box bars n" id="pbars"></div><p class="m" id="pbN" style="margin-top:10px"></p></div>
     <div id="tripW"><h2 class="t">En cours</h2><div class="box three" id="trip"></div></div>
     <div><h2 class="t">7 derniers jours</h2><div class="box bars n" id="trB"></div></div>
     <div><h2 class="t">Trajets</h2><div class="box" id="trips" style="padding-block:6px"></div><p class="m" id="trN" style="margin-top:10px"></p></div>
@@ -257,6 +259,18 @@ const cloud=async()=>{try{if(!window.claude?.use)return;const[db,user]=await Pro
 
 // --- carburant ---
 const sorted=()=>D.fills.slice().sort((a,b)=>a.km-b.km);
+// conso estimée par le boîtier (ta 208 ne la donne pas) : corrigée avec tes vrais pleins
+const KC=()=>D.kc||1,Lx=x=>x.e?x.l*KC():x.l,fts=f=>f.ts||day(f.d).getTime()+12*36e5;
+// périodes entre deux pleins (chaque plein remet le compteur à zéro), calculées avec les trajets
+const periods=()=>{const fl=D.fills.slice().sort((a,b)=>fts(a)-fts(b)),tr=D.trips||[],o=[];const b=fl.map(fts);
+const mk=(t0,t1,f)=>{let km=0,l=0,lk=0,n=0,e=0;for(const x of tr)if(x.t>=t0&&x.t<t1){n++;km+=x.km||0;if(x.l>0&&x.lk>0){l+=Lx(x);lk+=x.lk;if(x.e)e=1}}return{t0,t1,f,km,l,lk,n,e,c:lk>=1?l/lk*100:null}};
+if(!fl.length)return[mk(0,Infinity,null)];for(let i=0;i<fl.length;i++)o.push(mk(b[i],i+1<fl.length?b[i+1]:Infinity,fl[i]));return o};
+// facteur de correction : litres réels entre deux pleins complets / litres estimés pendant ce temps
+const calib=()=>{const fl=D.fills.slice().sort((a,b)=>fts(a)-fts(b)),ks=[];let a=null,lr=0;
+for(const f of fl){if(a===null){if(f.full)a=f;continue}lr+=f.l;if(!f.full)continue;const sk=f.km-a.km;let raw=0,tk=0;
+for(const x of D.trips||[])if(x.e&&x.l>0&&x.t>=fts(a)&&x.t<fts(f)){raw+=x.l;tk+=x.lk}
+if(sk>30&&tk>=sk*.6&&raw>0){const k=lr/(raw*sk/tk);if(k>.4&&k<2.5)ks.push(k)}a=f;lr=0}
+const k=ks.length?ks.slice(-3).reduce((p,x)=>p+x,0)/Math.min(3,ks.length):null;if(k!=D.kc&&(k==null||D.kc==null||Math.abs(k-D.kc)>.001)){D.kc=k;save()}};
 const segs=()=>{const o=[];let k=null,l=0;for(const f of sorted()){if(k===null){if(f.full)k=f.km;continue}l+=f.l;if(f.full){if(f.km>k)o.push({d:f.d,km:f.km-k,l,c:l/(f.km-k)*100});k=f.km;l=0}}return o};
 const avg=()=>{const s=segs().slice(-5);return s.length?s.reduce((a,x)=>a+x.l,0)/s.reduce((a,x)=>a+x.km,0)*100:D.cons};
 const level=()=>{if(live&&S.fuel>=0)return{l:D.tank*S.fuel/100,x:!!D.cal,src:'en direct de la voiture',why:D.cal?'Litres et autonomie envoyés par ta 208, en direct.':'Litres envoyés par ta 208, en direct. L\'autonomie est calculée avec ta conso.'};
@@ -268,7 +282,7 @@ const bump=k=>{if(k!=null&&(D.odo==null||k>D.odo))setOdo(k)};
 // pleins trouvés par le boîtier : [numéro, % avant, % après, heure, centaines de m]
 const addAuto=p=>{const km=p.km??(D.kb&&p.kb>=0?D.kb.o+p.kb-D.kb.k:D.odo),k=Math.round(km);
  if(D.fills.some(f=>f.id==p.id)||D.del.includes(p.id))return;if(D.fills.some(f=>!f.auto&&Math.abs(f.km-k)<40&&Math.abs(day(f.d)-day(p.d))<2*864e5))return;
- D.fills.push({id:p.id,l:Math.round((p.b-p.a)/100*D.tank*10)/10,km:k,e:0,d:p.d,full:p.b>=93,auto:true});D.box=null;return true};
+ D.fills.push({id:p.id,l:Math.round((p.b-p.a)/100*D.tank*10)/10,km:k,e:0,d:p.d,ts:p.ts,full:p.b>=93,auto:true});D.box=null;return true};
 const flush=()=>{if(D.odo==null||!D.pend?.length)return 0;const n=D.pend.filter(addAuto).length;D.pend=[];return n};
 // trames que ta 208 envoie d'elle-même : 612 = litres (octet 4, 0,5 L), 52E = autonomie du tableau de bord (octets 1 et 2), 552 = kilométrage (octets 5 à 7)
 let B=null,lc=0,lp=null,tp=null;
@@ -294,9 +308,9 @@ const addBat=(t,v)=>{const d=iso(new Date(t)),b=D.bat.find(x=>x.d==d);if(!b)D.ba
 // tensions au repos mesurées par le boîtier : [numéro, heure, millivolts]
 const rests=l=>{if(!l.length)return;for(const[i,h,mv]of l)addBat(h?h*1000:Date.now(),mv/1000);save();send('baok='+Math.max(...l.map(x=>x[0])))};
 // trajets enregistrés par le boîtier : [numéro, heure, secondes, centaines de m, centilitres]
-const rides=l=>{if(!l.length)return;let n=0;for(const[i,h,sec,hm,cl]of l){const id='t'+i+'-'+h+'-'+hm;if(D.trips.some(x=>x.id==id)||D.del.includes(id))continue;n++;D.trips.push({id,t:h?h*1000:Date.now(),s:sec,km:hm/10,l:cl/100,lk:cl?hm/10:0})}
- D.trips.sort((a,b)=>b.t-a.t);D.trips=D.trips.slice(0,200);save();send('trok='+Math.max(...l.map(x=>x[0])));if(n)toast(n>1?n+' trajets ajoutés':'Trajet ajouté')};
-const refuels=l=>{if(!l.length)return;for(const[i,a,b,h,hm]of l){const id='b'+i+'-'+hm;if(!D.pend.some(p=>p.id==id))D.pend.push({id,a,b,d:iso(h?new Date(h*1000):new Date()),kb:hm/10})}
+const rides=l=>{if(!l.length)return;let n=0;for(let[i,h,sec,hm,cl]of l){const id='t'+i+'-'+h+'-'+hm;if(D.trips.some(x=>x.id==id)||D.del.includes(id))continue;n++;const e=cl>=2147483648?1:0;if(e)cl-=2147483648;D.trips.push({id,t:h?h*1000:Date.now(),s:sec,km:hm/10,l:cl/100,lk:cl?hm/10:0,e})}
+ D.trips.sort((a,b)=>b.t-a.t);D.trips=D.trips.slice(0,1000);save();send('trok='+Math.max(...l.map(x=>x[0])));if(n)toast(n>1?n+' trajets ajoutés':'Trajet ajouté')};
+const refuels=l=>{if(!l.length)return;for(const[i,a,b,h,hm]of l){const id='b'+i+'-'+hm;if(!D.pend.some(p=>p.id==id))D.pend.push({id,a,b,d:iso(h?new Date(h*1000):new Date()),ts:h?h*1000:Date.now(),kb:hm/10})}
  const need=D.odo==null,n=flush();save();send('plok='+Math.max(...l.map(x=>x[0])));toast(need?'Plein détecté : indique ton kilométrage':n?'Plein détecté et ajouté':'Plein déjà noté')};
 
 // --- AdBlue ---
@@ -387,7 +401,7 @@ const paint=()=>{
  html('live',[K(live&&S.kmh>=0?Math.round(S.kmh):'–','km/h'),K(live&&S.load>=0?S.load+' %':'–','Charge'),...(live&&S.lh!=null?[S.kmh>10?K(fr(S.lh/S.kmh*100,1),'L/100 km'):K(fr(+S.lh,1),'L/h')]:[]),
   ...L1('map',v=>fr(Math.max(0,v-(S.baro||101))/100,1)+' bar','Turbo'),...L1('eau',v=>Math.round(v)+' °C','Eau',S.eau>=108),...L1('huile',v=>Math.round(v)+' °C','Huile',S.huile>=130),...L1('volt',v=>fr(v,1)+' V','Batterie',S.volt<12&&!+S.run),
   ...L1('fuel',v=>Math.round(v)+' %','Carburant',S.fuel<12),...L1('ext',v=>Math.round(v)+' °C','Dehors'),...L1('air',v=>Math.round(v)+' °C','Air admis')].join(''));
- const tr=D.trip,dur=x=>x<3600?Math.round(x/60)+' min':Math.floor(x/3600)+' h '+String(Math.round(x%3600/60)).padStart(2,'0'),tc=x=>x.l>0&&x.lk>.5?fr(x.l/x.lk*100,1):'–';
+ const tr=D.trip,dur=x=>x<3600?Math.round(x/60)+' min':Math.floor(x/3600)+' h '+String(Math.round(x%3600/60)).padStart(2,'0'),tc=x=>x.l>0&&x.lk>.5?(x.e&&!D.kc?'≈ ':'')+fr(Lx(x)/x.lk*100,1):'–';
  $('tripW').hidden=!tr;if(tr)html('trip',K(fr(tr.km,1),'km')+K(dur(tr.s),'de conduite')+K(tc(tr),'L/100 km'));
  html('trips',(D.trips||[]).slice(0,40).map(x=>`<div class="ln n"><div><b>${fr(x.km,1)} km</b><span>${new Date(x.t).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} · ${dur(x.s)}</span></div><em>${tc(x)=='–'?'':tc(x)+' L/100'}</em></div>`).join('')||'<p class="m" style="padding:10px 0">Ils apparaîtront ici.</p>');
  const mi=live&&S.mil!=null?Math.round(S.mil):null,nb=mi==null?0:mi&127;
@@ -410,7 +424,12 @@ const paint=()=>{
  html('adH',D.alog.slice().reverse().map((x,i,a)=>{const p=a[i+1];return`<button class="ln n" type="button" data-ad="${esc(x.id)}"><div><b>${x.auto?'≈ ':''}${fr(x.l,x.l%1?1:0)} L ajoutés</b><span>${new Date(x.t).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}${x.k!=null?' · '+fr(Math.floor(x.k))+' km':''}</span></div><em class="no">${p&&p.k!=null&&x.k!=null?fr(Math.max(0,x.k-p.k))+' km après':''}</em></button>`}).join('')||'<p class="m" style="padding:10px 0">Tes ajouts d\'AdBlue apparaîtront ici avec la date.</p>');
  // trajets
  const ts=(D.trips||[]).filter(x=>iso(new Date(x.t)).startsWith(ym0)),sm=(a,k)=>a.reduce((p,x)=>p+(x[k]||0),0),tk=sm(ts,'km'),tlk=sm(ts,'lk');
- html('trTop',`<div class="hero n">${fr(tk)} <small>km</small></div><p class="m" style="margin:8px 0 16px">ce mois-ci, en ${ts.length} trajet${ts.length>1?'s':''}</p><div class="three">${K(dur(sm(ts,'s')),'de conduite')+K(sm(ts,'s')>60?fr(tk/(sm(ts,'s')/3600)):'–','km/h moyen')+K(tlk>1?fr(sm(ts,'l')/tlk*100,1):'–','L/100 km')}</div>`);
+ html('trTop',`<div class="hero n">${fr(tk)} <small>km</small></div><p class="m" style="margin:8px 0 16px">ce mois-ci, en ${ts.length} trajet${ts.length>1?'s':''}</p><div class="three">${K(dur(sm(ts,'s')),'de conduite')+K(sm(ts,'s')>60?fr(tk/(sm(ts,'s')/3600)):'–','km/h moyen')+K(tlk>1?fr(ts.reduce((p,x)=>p+(x.l>0?Lx(x):0),0)/tlk*100,1):'–','L/100 km')}</div>`);
+ {calib();const pR=periods(),pc=pR[pR.length-1],dlab=t=>new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}),approx=pc.e&&!D.kc?'≈ ':'';
+ html('pfTop',`<div class="hero n">${pc.c!=null?approx+fr(pc.c,1):'–'} <small>L/100</small></div><p class="m" style="margin:8px 0 16px">${pc.f?'depuis ton plein du '+dlab(pc.t0):'depuis le début du suivi'}${pc.c==null?' : roule un peu, la moyenne s\'affiche après quelques km':''}</p><div class="three">${K(fr(pc.km,pc.km<100?1:0),'km')+K(pc.l>0?fr(pc.l,1):'–','litres')+K(pc.n,'trajet'+(pc.n>1?'s':''))}</div>`);
+ const pb=pR.slice(0,-1).filter(x=>x.c!=null&&x.lk>=20).slice(-8);$('pbW').hidden=!pb.length;const pm=Math.max(1,...pb.map(x=>x.c));
+ html('pbars',pb.map(x=>`<div><span>${dlab(x.t0)}</span><i style="width:${x.c/pm*100}%"></i><b>${x.e&&!D.kc?'≈':''}${fr(x.c,1)}</b></div>`).join(''));
+ set('pbN',D.kc?'Chaque barre = un plein, jusqu\'au suivant. Conso calculée par le boîtier et corrigée avec tes vrais pleins.':'Chaque barre = un plein, jusqu\'au suivant. ≈ : estimation du boîtier, elle devient précise après deux pleins complets notés.');}
  const d7=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return[iso(d),d.toLocaleDateString('fr-FR',{weekday:'short'}),0]});for(const x of D.trips||[]){const q=d7.find(q=>q[0]==iso(new Date(x.t)));if(q)q[2]+=x.km}
  const m7=Math.max(1,...d7.map(q=>q[2]));html('trB',d7.map(q=>`<div><span>${q[1]}</span><i style="width:${q[2]/m7*100}%"></i><b>${fr(q[2])}</b></div>`).join(''));
  set('trN',FW>=33?'Le boîtier enregistre tes trajets tout seul, même sans ton téléphone.':'Avec le programme 33 du boîtier, les trajets s\'enregistrent tout seuls, même sans ton téléphone.');
@@ -462,10 +481,10 @@ const send=async c=>{if(!live){toast('Connecte-toi d\'abord à la voiture');retu
 const thr={},sendT=(k,v)=>{editing=Date.now()+900;clearTimeout(thr[k]);if(live)thr[k]=setTimeout(()=>send(k+'='+v),70)};
 let lt=0,ls=0,wasRun=0,scan=null,codes=null,Ct=0,hotAt=0;
 const CK=['kmb','map','lh','volt','eau','huile','air','fuel','mil','odo','ext','baro'];
-const car=d=>{const f=S.fuel;for(const k of CK)S[k]=d[k];Ct=Date.now();S.fs=0;if(d.fuel!=null)D.niv=true;if(d.fuel!=null&&f>=0)S.fuel=f*.9+d.fuel*.1;if(d.fuel==null)native();if(d.odo>0)D.odo=d.odo;else if(d.kmb!=null&&D.odo!=null){if(D.kb&&d.kmb>=D.kb.k)D.odo=Math.max(D.odo,D.kb.o+d.kmb-D.kb.k);else D.kb={k:d.kmb,o:D.odo}}
+const car=d=>{const f=S.fuel;for(const k of CK)S[k]=d[k];S.lhe=d.lhe;if(d.lhe&&S.lh!=null)S.lh*=KC();Ct=Date.now();S.fs=0;if(d.fuel!=null)D.niv=true;if(d.fuel!=null&&f>=0)S.fuel=f*.9+d.fuel*.1;if(d.fuel==null)native();if(d.odo>0)D.odo=d.odo;else if(d.kmb!=null&&D.odo!=null){if(D.kb&&d.kmb>=D.kb.k)D.odo=Math.max(D.odo,D.kb.o+d.kmb-D.kb.k);else D.kb={k:d.kmb,o:D.odo}}
  if(d.eau>=112&&Date.now()-hotAt>60000){hotAt=Date.now();toast('Moteur très chaud : arrête-toi dès que possible')}};
 const stale=()=>{if(Ct&&Date.now()-Ct>8000){Ct=0;for(const k of CK)delete S[k]}};
-const trip=dt=>{const n=Date.now();if(D.trip&&n-D.trip.n>6e5){if(D.trip.km>.3&&FW<33)D.trips=[D.trip,...D.trips||[]].slice(0,200);D.trip=null}
+const trip=dt=>{const n=Date.now();if(D.trip&&n-D.trip.n>6e5){if(D.trip.km>.3&&FW<33)D.trips=[D.trip,...D.trips||[]].slice(0,1000);D.trip=null}
  if(S.mode==1||!+S.run||dt>3)return;const t=D.trip||(D.trip={t:n,n,km:0,s:0,l:0,lk:0});t.n=n;t.s+=dt;if(S.kmh>0)t.km+=S.kmh*dt/3600;if(S.lh!=null){t.l+=S.lh*dt/3600;if(S.kmh>0)t.lk+=S.kmh*dt/3600}};
 const drive=()=>{const t=Date.now(),dt=(t-lt)/1000;lt=t;stale();trip(dt);if(S.mode!=1){const o=D.last||(D.last={});o.t=t;o.son=eng(names[S.eng]||'')[0];o.vol=+S.vol;for(const k of['eau','volt','mil'])if(S[k]!=null)o[k]=+S[k];
   if(S.volt!=null){o.run=+S.run;if(!+S.run&&S.volt>9&&S.volt<13.2)addBat(t,+S.volt)}}if(S.odo==null&&S.kmb==null&&S.mode!=1&&S.kmh>0&&dt<3&&D.odo!=null)D.odo+=S.kmh*dt/3600;if(S.fuel>=0&&D.odo!=null&&S.mode!=1)D.box={p:+S.fuel,km:D.odo,t:Date.now()};
@@ -509,7 +528,7 @@ let cur=null,mk=null;
 const openFill=f=>{cur=f||null;set('dft',f?'Modifier le plein':'Nouveau plein');$('fL').value=f?fr(f.l,2):'';$('fL').placeholder=f?'':'Calculés si vide';$('fE').value=f&&f.e?fr(f.e,2):'';$('fK').value=f?f.km:D.odo!=null?Math.floor(D.odo):'';$('fD').value=f?f.d:iso(new Date());$('fF').checked=f?f.full:true;$('fX').hidden=!f;$('dFill').showModal()};
 $('addFill').onclick=()=>openFill();$('fills').onclick=e=>{const b=e.target.closest('[data-f]');if(b)openFill(D.fills.find(f=>f.id==b.dataset.f))};
 $('fFill').onsubmit=e=>{e.preventDefault();let l=num($('fL').value),est=false;const km=num($('fK').value);if(!(l>0)&&$('fF').checked&&!cur){const q=level();est=true;l=Math.round((q?Math.max(1,D.tank-q.l):D.tank)*10)/10}if(!(l>0)||!(km>0)){toast(km>0?'Indique les litres':'Indique le kilométrage');return}
- const f={id:cur?cur.id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),l,km,e:num($('fE').value)||0,d:$('fD').value,full:$('fF').checked};if(est)f.auto=true;D.fills=D.fills.filter(x=>x.id!=f.id).concat(f);bump(km);if(D.box&&D.box.km<=km+5)D.box=null;$('dFill').close();save();toast('Plein enregistré')};
+ const f={id:cur?cur.id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),l,km,e:num($('fE').value)||0,d:$('fD').value,full:$('fF').checked};f.ts=cur&&cur.d==f.d&&cur.ts?cur.ts:f.d==iso(new Date())?Date.now():day(f.d).getTime()+12*36e5;if(est)f.auto=true;D.fills=D.fills.filter(x=>x.id!=f.id).concat(f);bump(km);if(D.box&&D.box.km<=km+5)D.box=null;$('dFill').close();save();toast('Plein enregistré')};
 arm($('fX'),()=>{D.fills=D.fills.filter(f=>f!==cur);D.del.push(cur.id);$('dFill').close();save();toast('Plein supprimé')});
 const openM=k=>{mk=k;const o=k=='odo',u=o?'km':MT[k][1],m=D.maint[k]||{};set('dmt',o?'Kilométrage':MT[k][0]);$('mDw').hidden=o||u=='bar';$('mKw').hidden=!u;set('mKl',o?'Compteur (km)':u=='bar'?'Pression à froid (bar)':'Au kilométrage');$('mD').value=m.d||'';$('mK').value=o?D.odo!=null?Math.floor(D.odo):'':m.k?String(m.k).replace('.',','):'';$('dM').showModal()};
 $('maint').onclick=e=>{const b=e.target.closest('[data-m]');if(b)openM(b.dataset.m)};$('odoB').onclick=$('pend').onclick=()=>openM('odo');
