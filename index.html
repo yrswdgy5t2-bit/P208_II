@@ -569,7 +569,7 @@ $('photo').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return
 $('noph').onclick=()=>{photo=null;keep()};
 
 setInterval(()=>{if(!live)paint()},60000);
-setInterval(()=>{if(live&&FW>=34&&!dg&&!busy&&(!B?.t||Date.now()-B.t>19000)&&Date.now()-liveAt>1500)send('diag=1')},4000);fillSet();pic();route();requestAnimationFrame(tick);cloud();
+let autoDg=0;setInterval(()=>{if(live&&FW>=34&&!dg&&!busy&&(!B?.t||Date.now()-B.t>19000)&&Date.now()-liveAt>1500&&Date.now()-autoDg>60000){autoDg=Date.now();send('diag=1')}},4000);fillSet();pic();route();requestAnimationFrame(tick);cloud();
 }
 </script>
 </body>
