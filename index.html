@@ -60,7 +60,7 @@ h1{font-size:34px;line-height:1.05;font-weight:700;letter-spacing:-.025em}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 -4px 14px}
 .tiles a{display:flex;flex-direction:column;justify-content:space-between;min-height:142px;padding:16px;border-radius:24px;background:#18181b;transition:transform .15s}
 .tiles a:active{transform:scale(.97)}.tiles svg.i{color:#d1d1d6}.tiles span{display:block;font-size:14px;color:var(--mute)}.tiles b{display:block;font-size:20px;line-height:1.2;font-weight:700;letter-spacing:-.015em;margin:2px 0;overflow-wrap:anywhere}.tiles .hot b{color:var(--amber)}
-.tiles .big{grid-column:span 2;flex-direction:row;align-items:center;min-height:136px;padding:16px 20px}.tiles .big b{font-size:40px;line-height:1.1;letter-spacing:-.035em}.tiles .big .ask{font-size:24px;letter-spacing:-.02em}
+.tiles .big{grid-column:span 2;flex-direction:row;align-items:center;min-height:136px;padding:16px 20px}.tiles .big b{font-size:40px;line-height:1.1;letter-spacing:-.035em}.tiles .big{gap:12px}.tiles .big>div:first-child{flex:1;min-width:0}.tiles .big b{font-size:clamp(25px,7.9vw,40px);white-space:nowrap}.tiles .big .ad{flex:none;width:66px;text-align:center;align-self:center}.tiles .big .ad span{font-size:12px;line-height:1.35;white-space:nowrap}.tiles .big .ad svg{display:block;margin-bottom:3px}@media(max-width:389px){.tiles .big{gap:9px}.tiles .big>svg{width:78px;height:78px}.tiles .big .ad{width:58px}.tiles .big .ad svg{width:58px;height:58px}.tiles .big .ad span{font-size:11.5px}}.tiles .big .ask{font-size:24px;letter-spacing:-.02em}
 .rows a{display:grid;grid-template-columns:24px minmax(0,1fr) 18px;gap:16px;align-items:center;min-height:64px;padding:9px 4px;border-radius:14px}
 .rows b{display:block;font-weight:600;font-size:17px}.rows span{display:block;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rows svg:first-child{color:#c7c7cc}.rows svg:last-child{width:18px;height:18px;color:#5a5a60}
@@ -145,6 +145,9 @@ dialog::backdrop{background:#000a}dialog form{display:grid;gap:14px}@media(min-w
     <div class="box three" id="fstat"></div>
     <div id="fbarW"><h2 class="t">Consommation par plein</h2><div class="box bars n" id="fbars"></div></div>
     <div><h2 class="t">Pleins</h2><div class="box" id="fills" style="padding-block:6px"></div><p class="m" id="autoN" style="margin-top:10px"></p></div>
+    <div><h2 class="t">AdBlue</h2><div class="box" id="adC"></div></div>
+    <div class="two" id="adB"><button class="btn w" id="adF" type="button">J'en ai remis</button><button class="btn" id="adW" type="button">Message affiché</button></div>
+    <div class="box" id="adH" style="padding-block:6px"></div>
     <a class="btn" href="https://maps.apple.com/?q=station-service" target="_blank" rel="noopener">Trouver une station</a>
     <button class="btn" id="odoB" type="button">Mettre à jour le kilométrage</button>
   </section>
@@ -219,6 +222,7 @@ dialog::backdrop{background:#000a}dialog form{display:grid;gap:14px}@media(min-w
   <div class="cats" id="cats" role="group" aria-label="Catégorie"></div><div class="two"><label class="fld">Montant (€)<input id="eE" inputmode="decimal" autocomplete="off" required></label><label class="fld">Date<input id="eD" type="date" required></label></div><label class="fld">Note<input id="eN" autocomplete="off"></label>
   <button class="btn w">Enregistrer</button><div class="two"><button class="btn del" type="button" id="eX">Supprimer</button><button class="btn" type="button" data-x>Annuler</button></div></form></dialog>
 <dialog id="dD" aria-labelledby="ddt"><div style="display:grid;gap:14px"><h2 class="t" id="ddt" style="margin:0">Diagnostic</h2><label class="fld">Indique aussi à Claude combien de barres montre ta jauge<textarea id="dgT" readonly style="height:200px;border:0;border-radius:13px;background:var(--c2);padding:12px;color:var(--ink);font:13px/1.4 ui-monospace,monospace"></textarea></label><button class="btn w" id="dgC" type="button">Copier</button><button class="btn" type="button" data-x>Fermer</button></div></dialog>
+<dialog id="dA" aria-labelledby="dat"><form id="fA"><h2 class="t" id="dat" style="margin:0"></h2><div class="cats" id="aQ" role="group" aria-label="Choix rapide"></div><label class="fld"><span id="aL"></span><input id="aV" inputmode="decimal" autocomplete="off" required></label><button class="btn w">Enregistrer</button><div class="two"><button class="btn del" type="button" id="aX">Supprimer</button><button class="btn" type="button" data-x>Annuler</button></div></form></dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -235,7 +239,7 @@ const html=(id,h)=>{const e=$(id);if(e._h!==h){e._h=h;e.innerHTML=h}};
 
 // --- données de la voiture ---
 const KEY='ma208.v1';
-let D={name:'208',tank:41,cons:4.9,odo:null,fills:[],del:[],park:null,maint:{},geo:false,box:null,trip:null,trips:[],kb:null,niv:null,pend:[],exp:[],last:{},bat:[],hide:[],pk:null,as:{},jn:false,vmin:12.1,tlog:[],tseen:null,tok:0,tsn:{},v:1,up:0},photo=null;
+let D={name:'208',tank:41,cons:4.9,odo:null,fills:[],del:[],park:null,maint:{},geo:false,box:null,trip:null,trips:[],kb:null,niv:null,pend:[],exp:[],last:{},bat:[],hide:[],pk:null,as:{},jn:false,vmin:12.1,tlog:[],tseen:null,tok:0,tsn:{},atank:15,aq:null,ab:null,ac:null,alog:[],v:1,up:0},photo=null;
 const fix=()=>{if(D.v!=2){D.v=2;if(D.tank==44)D.tank=41;if(D.cons==5.5)D.cons=4.9}};
 try{Object.assign(D,JSON.parse(localStorage.getItem(KEY)||'{}'));photo=JSON.parse(localStorage.getItem(KEY+'.photo')||'null')}catch(e){}
 fix();
@@ -245,7 +249,7 @@ const push=async()=>{if(!ref||!synced)return;if(wr){again=true;return}wr=true;tr
 const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 const save=()=>{D.up=Date.now();local();clearTimeout(wt);wt=setTimeout(push,800);paint()};
 const merge=r=>{const del=[...new Set([...(D.del||[]),...(r.del||[])])],m=new Map(),ba=()=>{const x=new Map();for(const f of[...(D.bat||[]),...(r.bat||[])]){const q=x.get(f.d);if(!q||f.v<q.v)x.set(f.d,f)}return[...x.values()].sort((a,b)=>a.d.localeCompare(b.d)).slice(-120)},bb=ba(),un=k=>{const x=new Map();for(const f of[...(D[k]||[]),...(r[k]||[])])x.set(f.id||f.t,f);return[...x.values()].filter(f=>!del.includes(f.id))},tr=un('trips').sort((a,b)=>b.t-a.t).slice(0,200),ex=un('exp');const[o,n]=(r.up||0)>D.up?[D,r]:[r,D];
- for(const f of[...(o.fills||[]),...(n.fills||[])])m.set(f.id,{...f});Object.assign(D,o,n,{del,trips:tr,exp:ex,bat:bb,tlog:un('tlog').map(x=>[...(D.tlog||[]),...(r.tlog||[])].find(y=>y.id==x.id&&y.t1)||x).sort((a,b)=>a.t0-b.t0).slice(-60),fills:[...m.values()].filter(f=>!del.includes(f.id))})};
+ for(const f of[...(o.fills||[]),...(n.fills||[])])m.set(f.id,{...f});Object.assign(D,o,n,{del,trips:tr,exp:ex,bat:bb,alog:un('alog').sort((a,b)=>a.t-b.t).slice(-60),tlog:un('tlog').map(x=>[...(D.tlog||[]),...(r.tlog||[])].find(y=>y.id==x.id&&y.t1)||x).sort((a,b)=>a.t0-b.t0).slice(-60),fills:[...m.values()].filter(f=>!del.includes(f.id))})};
 const cloud=async()=>{try{if(!window.claude?.use)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;const id=await user.id();if(!id)return;
  const c=db.collection('data/users/'+id);ref=c.doc('voiture');const pr=c.doc('photo');
  const s=await ref.get();if(s.metadata?.fromCache&&!s.exists)return;if(s.exists){merge(JSON.parse(JSON.stringify(s.data())));fix()}synced=true;local();push();fillSet();pic();paint();
@@ -273,6 +277,7 @@ const frame=x=>{const[i,,h]=String(x).split('.');if(!h)return;const b=k=>parseIn
  (B.fr=B.fr||{})[i]=h;
  if(i=='4CE'&&n>=2&&(D.tok||b(1)&1)){B.ty=b(1)&1;if(b(1)&1)D.tok=1}
  if(i=='5ED'&&n>=3&&[2,4,7].includes(b(2)>>5)){B.ty=b(2)>>5==2?1:0;D.tok=1}
+ if(i=='5A8'&&n>=6){const v=b(5)>>3,q=b(4),k=(b(0)*256+b(1))>>1;if(v>=10&&v<=25&&q<254)adSee(Math.max(0,v-q*.2),k<30000?k:null)}
  if(i=='52E'&&n>=2){const k=b(0)*256+b(1);B.r=k>0&&k<1500?k:null}
  if(i=='552'&&n>=7){const k=b(4)*65536+b(5)*256+b(6);if(k>0&&k<999999)B.o=k}};
 const tyre=()=>{if(!D.tok&&B.fr&&+S.run&&S.mode!=1){const q=D.tlog.at(-1),w=q&&!q.t1?'on':q?'apres':'avant';D.tsn={...D.tsn,[w]:{t:Date.now(),f:{...B.fr}}}}
@@ -293,6 +298,23 @@ const rides=l=>{if(!l.length)return;let n=0;for(const[i,h,sec,hm,cl]of l){const 
  D.trips.sort((a,b)=>b.t-a.t);D.trips=D.trips.slice(0,200);save();send('trok='+Math.max(...l.map(x=>x[0])));if(n)toast(n>1?n+' trajets ajoutés':'Trajet ajouté')};
 const refuels=l=>{if(!l.length)return;for(const[i,a,b,h,hm]of l){const id='b'+i+'-'+hm;if(!D.pend.some(p=>p.id==id))D.pend.push({id,a,b,d:iso(h?new Date(h*1000):new Date()),kb:hm/10})}
  const need=D.odo==null,n=flush();save();send('plok='+Math.max(...l.map(x=>x[0])));toast(need?'Plein détecté : indique ton kilométrage':n?'Plein détecté et ajouté':'Plein déjà noté')};
+
+// --- AdBlue ---
+// D.ab : dernière lecture sur la voiture {l,r,o,t}. D.aq : repère donné à la main {l,r,o,t} (l estimé). D.ac : conso apprise en L/100 km.
+let adR=null,adN=0,adRaw=null;
+const ADC=()=>D.ac||.15;
+const adb=()=>{const q=D.ab&&(!D.aq||D.ab.t>=D.aq.t)?D.ab:D.aq;if(!q)return null;const car=q==D.ab,dk=D.odo!=null&&q.o!=null?Math.max(0,D.odo-q.o):0,
+  l=q.l==null?null:Math.max(0,q.l-dk*ADC()/100),km=q.r!=null?Math.max(0,q.r-dk):D.ac&&l!=null?l/D.ac*100:null;return{l,km,car,est:!car,t:q.t,ex:q.r!=null,low:km!=null&&km<=2400}};
+const adAdd=(l,auto,t=Date.now())=>{D.alog=[...D.alog,{id:'a'+t.toString(36),t,l:Math.round(l*10)/10,k:D.odo,auto:!!auto}].slice(-60)};
+// lecture venant de la voiture : deux valeurs proches de suite avant de croire à un ajout
+const adSee=(l,km)=>{if(l==null&&km==null)return;const p=D.ab,n=Date.now();if(l!=null&&l>D.atank+3)return;if(km==null&&p?.r!=null&&D.odo!=null&&p.o!=null)km=Math.max(0,p.r-(D.odo-p.o));
+ if(l!=null&&p?.l!=null&&l-p.l>=1.5){if(adR==null||Math.abs(adR.l-l)>.6){adR={l,t:n};return}if(n-adR.t<5e4)return;adAdd(l-p.l,1);toast('AdBlue ajouté : ≈ '+fr(l-p.l,1)+' L')}
+ adR=null;D.ab={l,r:km,o:D.odo,t:n};D.aq=null;save()};
+const adMsg=d=>{adRaw=d;const[a,b,c]=d.v,l=a>0&&a<=250?a/10:b>0&&b*125/128<=25000?b*125/128/1000:a==0?0:null;if(S.mode==1)return;adSee(l,c>=0&&c<255?c*50:null)};
+// message du tableau de bord « démarrage impossible dans X km »
+const adWarn=k=>{const li=D.alog.reduce((a,x,i)=>x.ra!=null?i:a,-1),last=D.alog[li];if(last&&last.k!=null&&D.odo!=null){const d=D.odo-last.k-(last.ra-k);if(d>1500){const c=D.alog.slice(li).reduce((a,x)=>a+x.l,0)/d*100;if(c>=.03&&c<=.6)D.ac=c}}
+ D.aq={l:Math.min(D.atank,k*ADC()/100),r:k,o:D.odo,t:Date.now()};save()};
+const adFill=l=>{const q=adb();adAdd(l);const e=D.alog.at(-1);if(q?.ex)e.ra=Math.round(q.km);D.aq={l:Math.min(D.atank,(q?.l||0)+l),r:null,o:D.odo,t:Date.now()};save()};
 
 // --- boîtier Active Sound ---
 const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
@@ -353,7 +375,8 @@ const paint=()=>{
   depenses:[fr(mo)+' €','ce mois-ci'],
   batterie:vo!=null?[fr(vo,1)+' V',vr?'Moteur tournant':vo>=12.4?'Bonne':vo>=D.vmin?'Moyenne':'Faible',!vr&&vo<D.vmin]:['–','Pas encore lue'],
   pneus:tOn?['Voyant allumé','Depuis le '+dl(to.t0),true]:D.tok?['Rien','Voyant éteint']:['Aucun noté','Suivi à confirmer']};
- const pc=L?L.l/D.tank:0;html('tiles',`<a class="big${V=='carburant'?' cur':''}" href="#carburant"><div><span>Autonomie</span>${L?`<b class="n">${fr(km)} km</b><span>${esc(L.src[0].toUpperCase()+L.src.slice(1))}</span>`:`<b class="ask">Régler le niveau</b><span>10 secondes, une seule fois</span>`}</div><svg role="img" aria-label="Réservoir" width="104" height="104" viewBox="0 0 104 104" style="flex:none"><circle cx="52" cy="52" r="44" fill="none" stroke="#2f2f34" stroke-width="10"/>${L&&pc>.01?`<circle cx="52" cy="52" r="44" fill="none" stroke="${pc<.15?'#ffb340':'#f5f5f7'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${pc*276.5} 277" transform="rotate(-90 52 52)"/>`:''}<text x="52" y="50" text-anchor="middle" fill="#f5f5f7" font-size="27" font-weight="700">${L?fr(L.l,1):'–'}</text><text x="52" y="69" text-anchor="middle" fill="#9a9aa1" font-size="13">litres</text></svg></a>`
+ const ad=adb(),adP=ad?.l!=null?Math.min(1,ad.l/D.atank):null,adK=ad?.km!=null?fr(Math.round(ad.km/10)*10)+' km':'',adL=ad?.l!=null?(ad.est?'≈ ':'')+fr(ad.l,ad.est?0:1)+' L':'',adT=ad?[ad.ex&&ad.est?adK:adL,ad.ex&&ad.est?'':adK].filter(Boolean).join(' · '):'à noter';
+ const pc=L?L.l/D.tank:0;html('tiles',`<a class="big${V=='carburant'?' cur':''}" href="#carburant"><div><span>Autonomie</span>${L?`<b class="n">${fr(km)} km</b><span>${esc(L.src[0].toUpperCase()+L.src.slice(1))}</span>`:`<b class="ask">Régler le niveau</b><span>10 secondes, une seule fois</span>`}</div><svg role="img" aria-label="Réservoir" width="96" height="96" viewBox="0 0 104 104" style="flex:none"><circle cx="52" cy="52" r="44" fill="none" stroke="#2f2f34" stroke-width="10"/>${L&&pc>.01?`<circle cx="52" cy="52" r="44" fill="none" stroke="${pc<.15?'#ffb340':'#f5f5f7'}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${pc*276.5} 277" transform="rotate(-90 52 52)"/>`:''}<text x="52" y="50" text-anchor="middle" fill="#f5f5f7" font-size="27" font-weight="700">${L?fr(L.l,1):'–'}</text><text x="52" y="69" text-anchor="middle" fill="#9a9aa1" font-size="13">litres</text></svg><div class="ad" role="img" aria-label="AdBlue ${adT}"><svg width="66" height="66" viewBox="0 0 66 66"><circle cx="33" cy="33" r="28" fill="none" stroke="#2f2f34" stroke-width="7"/>${adP>.01?`<circle cx="33" cy="33" r="28" fill="none" stroke="${ad.low?'#ffb340':'#5ab0ff'}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${adP*175.9} 176" transform="rotate(-90 33 33)"/>`:''}<text x="33" y="39" text-anchor="middle" fill="#f5f5f7" font-size="17" font-weight="700">${adP==null?'–':ad.est?'≈'+fr(ad.l,0):fr(ad.l,1)}</text></svg><span>AdBlue</span>${adK?`<span class="n">${adK}</span>`:''}</div></a>`
   +WG.filter(w=>!D.hide.includes(w[0])).map(([p,i,t])=>{const x=TV[p];return`<a href="#${p}" class="${x[2]?'hot':''}${V==p?' cur':''}"><svg class="i"><use href="#${i}"/></svg><div><span>${t}</span><b class="n">${esc(x[0])}</b><span>${esc(x[1])}</span></div></a>`}).join(''));
  // son
  if(editing<Date.now()){$('vol').value=S.vol;set('volV',S.vol);bar($('vol'));for(const s of SETS){const r=$('s_'+s.k);r.value=s.k=='cabin'&&(S.cabin==0||S.cabin>=8000)?8000:S[s.k];set('v_'+s.k,s.f(+r.value));bar(r)}}
@@ -369,7 +392,7 @@ const paint=()=>{
  html('trips',(D.trips||[]).slice(0,40).map(x=>`<div class="ln n"><div><b>${fr(x.km,1)} km</b><span>${new Date(x.t).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} · ${dur(x.s)}</span></div><em>${tc(x)=='–'?'':tc(x)+' L/100'}</em></div>`).join('')||'<p class="m" style="padding:10px 0">Ils apparaîtront ici.</p>');
  const mi=live&&S.mil!=null?Math.round(S.mil):null,nb=mi==null?0:mi&127;
  html('mil',mi==null?`<b>Voyant moteur</b><p class="m">${live?'Pas encore lu. Mets le contact.':'Connecte-toi, contact mis, pour le lire.'}</p>`:mi>127?`<b style="color:var(--amber)">Voyant moteur allumé</b><p class="m">${nb} défaut${nb>1?'s':''} enregistré${nb>1?'s':''}</p>`:`<b>Voyant moteur éteint</b><p class="m">${nb?nb+' défaut(s) en mémoire':'Aucun défaut signalé'}</p>`);
- html('dtcL',!codes?'':codes.n<0?'<p class="m" style="margin-top:12px">Pas de réponse. Mets le contact et réessaie.</p>':!codes.c.length?'<p class="m" style="margin-top:12px">Aucun code défaut.</p>':'<div style="margin-top:8px">'+codes.c.map(c=>`<div class="ln"><div><b class="n">${esc(c)}</b><span>${DTC[c]||'À chercher avec ce code pour ta 208 1.5 BlueHDi'}</span></div></div>`).join('')+'</div>');
+ html('dtcL',!codes?'':codes.n==-2?'<p class="m" style="margin-top:12px">Coupe le moteur (contact mis) pour lire les codes : on ne les lit jamais pendant que le son joue.</p>':codes.n<0?'<p class="m" style="margin-top:12px">Pas de réponse. Mets le contact et réessaie.</p>':!codes.c.length?'<p class="m" style="margin-top:12px">Aucun code défaut.</p>':'<div style="margin-top:8px">'+codes.c.map(c=>`<div class="ln"><div><b class="n">${esc(c)}</b><span>${DTC[c]||'À chercher avec ce code pour ta 208 1.5 BlueHDi'}</span></div></div>`).join('')+'</div>');
  $('scanW').hidden=!scan;if(scan){const on=[];scan.forEach((b,i)=>{for(let k=0;k<32;k++)if(b>>>(31-k)&1)on.push(i*32+k+1)});const nm=on.filter(p=>PN[p]).map(p=>PN[p]),ot=on.filter(p=>!PN[p]&&p%32).map(p=>p.toString(16).toUpperCase().padStart(2,'0'));
   html('scan',esc(nm.join(', '))+(ot.length?`<span class="m" style="display:block;margin-top:8px">Autres codes : ${ot.join(', ')}</span>`:''))}
  const why=['','baisse de tension','plantage','blocage'][S.rr]||'';set('note',!live?'Aperçu. Connecte-toi près de la voiture ouverte.':S.rb!==undefined?'Faux arrêts : '+S.fa+' · ratés audio : '+S.au+' · redémarrages : '+S.rb+' · trames/s : '+S.bus+(S.rb>0&&why?' ('+why+')':''):'En direct');
@@ -381,6 +404,10 @@ const paint=()=>{
  html('fills',sorted().reverse().map(f=>`<button class="ln n" type="button" data-f="${esc(f.id)}"><div><b>${f.auto?'≈ '+fr(f.l):fr(f.l,1)} L${f.full?'':', partiel'}</b><span>${day(f.d).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})} · ${fr(f.km)} km</span></div><em class="${f.auto&&!f.e?'no':''}">${f.e?fr(f.e,2)+' €':f.auto?'Ajouter le prix':''}</em></button>`).join('')||'<p class="m" style="padding:10px 0">Ils apparaîtront ici.</p>');
  const np=D.pend?.length||0;$('pend').hidden=!np;if(np)html('pend',`<span><b>Plein détecté</b><br><span class="m">Indique ton kilométrage pour l'ajouter</span></span><svg class="i"><use href="#chev"/></svg>`);
  set('autoN',D.niv===false?'Ta 208 ne donne pas son niveau : note tes pleins à la main.':D.niv?'Les pleins de plus de 5 L environ s\'ajoutent tout seuls à ta première connexion moteur allumé après la station. Touche un plein pour mettre le prix et les litres du ticket.':'La détection automatique des pleins démarre avec le programme 32 ou plus du boîtier, si ta 208 donne son niveau.');
+ // adblue
+ html('adC',ad?`<div class="hero n" style="font-size:40px">${ad.ex&&ad.est?adK:adL||adK}</div><div class="gz"${adP==null?' hidden':''}><i style="width:${(adP||0)*100}%;background:${ad.low?'var(--amber)':'#5ab0ff'}"></i></div><p class="m">${ad.car?[ad.l!=null&&adK?adK+' restants':'','lu sur ta 208 '+ago(ad.t)].filter(Boolean).join(', '):ad.ex?'avant démarrage impossible. Le compte baisse avec ton kilométrage. Il resterait '+adL+', c\'est une estimation.':'Estimation'+(adK?', environ '+adK:'')+'. Elle se précisera au prochain message de la voiture.'}</p>`:'<p class="m" style="font-size:16px">Touche « Message affiché » et indique les kilomètres que donne ta voiture. L\'appli fera le décompte.</p>');
+ $('adB').hidden=!!(ad?.car&&ad.l!=null);
+ html('adH',D.alog.slice().reverse().map((x,i,a)=>{const p=a[i+1];return`<button class="ln n" type="button" data-ad="${esc(x.id)}"><div><b>${x.auto?'≈ ':''}${fr(x.l,x.l%1?1:0)} L ajoutés</b><span>${new Date(x.t).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}${x.k!=null?' · '+fr(Math.floor(x.k))+' km':''}</span></div><em class="no">${p&&p.k!=null&&x.k!=null?fr(Math.max(0,x.k-p.k))+' km après':''}</em></button>`}).join('')||'<p class="m" style="padding:10px 0">Tes ajouts d\'AdBlue apparaîtront ici avec la date.</p>');
  // trajets
  const ts=(D.trips||[]).filter(x=>iso(new Date(x.t)).startsWith(ym0)),sm=(a,k)=>a.reduce((p,x)=>p+(x[k]||0),0),tk=sm(ts,'km'),tlk=sm(ts,'lk');
  html('trTop',`<div class="hero n">${fr(tk)} <small>km</small></div><p class="m" style="margin:8px 0 16px">ce mois-ci, en ${ts.length} trajet${ts.length>1?'s':''}</p><div class="three">${K(dur(sm(ts,'s')),'de conduite')+K(sm(ts,'s')>60?fr(tk/(sm(ts,'s')/3600)):'–','km/h moyen')+K(tlk>1?fr(sm(ts,'l')/tlk*100,1):'–','L/100 km')}</div>`);
@@ -399,6 +426,7 @@ const paint=()=>{
  if(b1&&!old&&b1.v<D.vmin)A.push(['batterie',b1.v<11.8?'Batterie très faible':'Batterie faible',fr(b1.v,1)+' V au repos. '+(b1.v<11.8?'Elle risque de ne pas démarrer.':'Roule un peu ou recharge-la.'),b1.v<11.8]);
  if(live&&+S.run&&S.volt!=null&&S.volt<12)A.push(['batterie','La batterie ne se recharge pas',fr(+S.volt,1)+' V moteur tournant. Fais vérifier l\'alternateur.',1]);
  if(L&&L.l/D.tank<.13)A.push(['carburant','Réservoir bas',fr(L.l,1)+' L, environ '+fr(km)+' km']);
+ if(ad?.low)A.push(['carburant','AdBlue à remettre',ad.km>0?(ad.car?'Il reste '+adK+' d\'après ta 208.':'Démarrage impossible dans '+adK+'.'):'Ne coupe pas le moteur sans en avoir remis.',ad.km<=600]);
  if(live&&S.eau>=108)A.push(['conduite','Moteur très chaud',Math.round(S.eau)+' °C. Arrête-toi dès que possible.',1]);
  if(tOn)A.push(['pneus','Voyant de pression des pneus','Allumé depuis le '+dl(to.t0)+'. Vérifie tes pneus.',1]);
  if(ml>127)A.push(['conduite','Voyant moteur allumé','Lis les codes défaut']);
@@ -443,7 +471,7 @@ const drive=()=>{const t=Date.now(),dt=(t-lt)/1000;lt=t;stale();trip(dt);if(S.mo
   if(S.volt!=null){o.run=+S.run;if(!+S.run&&S.volt>9&&S.volt<13.2)addBat(t,+S.volt)}}if(S.odo==null&&S.kmb==null&&S.mode!=1&&S.kmh>0&&dt<3&&D.odo!=null)D.odo+=S.kmh*dt/3600;if(S.fuel>=0&&D.odo!=null&&S.mode!=1)D.box={p:+S.fuel,km:D.odo,t:Date.now()};
  if(t-ls>30000){ls=t;save()}if(wasRun&&!+S.run&&S.mode!=1)autoPark();wasRun=+S.run};
 const onData=e=>{buf+=dec.decode(e.target.value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);
- try{const d=JSON.parse(line);if(d.t=='ev'){renderEv(d);continue}if(d.t=='scan'){scan=d.b;if(scan.some(x=>x))D.niv=D.niv||!!(scan[1]>>>17&1);paint();continue}if(d.t=='dtc'){codes=d;paint();continue}if(d.t=='bat'){rests(d.l);paint();continue}if(d.t=='bus'){d.l.forEach(frame);if(d.fin)readEnd();if(dg){dg.l.push(...d.l);dg.n=d.n;dg.o=d.o;if(d.fin)dg.ok()}if(d.fin)paint();continue}if(d.t=='traj'){rides(d.l);paint();continue}if(d.t=='plein'){refuels(d.l);paint();continue}if(d.t=='car'){car(d);paint();continue}if(d.t=='info'){FW=d.fw||0;FWs=true;names=d.eng;IDLE=d.idle;LIM=d.lim;MAX=Math.ceil((d.lim+800)/1000)*1000}else{Object.assign(S,d);drive()}paint()}catch(x){}}};
+ try{const d=JSON.parse(line);if(d.t=='ev'){renderEv(d);continue}if(d.t=='crash'){let el=$('evcrash');if(!el){el=document.createElement('p');el.id='evcrash';el.className='m';el.style.cssText='padding:10px 0;font-size:12px;word-break:break-all;user-select:text;-webkit-user-select:text';$('evs').after(el)}el.textContent=d.s?'Rapport technique du dernier plantage (à copier pour Claude) : '+d.s:'';continue}if(d.t=='scan'){scan=d.b;if(scan.some(x=>x))D.niv=D.niv||!!(scan[1]>>>17&1);paint();continue}if(d.t=='dtc'){codes=d;paint();continue}if(d.t=='bat'){rests(d.l);paint();continue}if(d.t=='bus'){d.l.forEach(frame);if(d.fin)readEnd();if(dg){dg.l.push(...d.l);dg.n=d.n;dg.o=d.o;if(d.fin)dg.ok()}if(d.fin)paint();continue}if(d.t=='traj'){rides(d.l);paint();continue}if(d.t=='plein'){refuels(d.l);paint();continue}if(d.t=='adb'){adMsg(d);paint();continue}if(d.t=='car'){car(d);paint();continue}if(d.t=='info'){FW=d.fw||0;FWs=true;names=d.eng;IDLE=d.idle;LIM=d.lim;MAX=Math.ceil((d.lim+800)/1000)*1000}else{Object.assign(S,d);drive()}paint()}catch(x){}}};
 const setLive=on=>{live=on;B=null;lc=0;lp=null;tp=null;liveAt=Date.now();$('conn').classList.toggle('on',on);set('conn',on?'Connectée':'Connecter');if(!on){wasRun=0;codes=null;Ct=1;stale()}paint()};
 const link=async()=>{const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(NUS);rx=await svc.getCharacteristic(RX);const tx=await svc.getCharacteristic(TX);buf='';dec=new TextDecoder();tx.addEventListener('characteristicvaluechanged',onData);await tx.startNotifications();setLive(true);send('time='+Math.floor(Date.now()/1000)+';info')};
 let tries=0;const retry=async()=>{if(!wanted||tries>5)return;tries++;await new Promise(r=>setTimeout(r,1500));if(!wanted||live)return;try{await link();tries=0;toast('Reconnectée')}catch(e){retry()}};
@@ -493,8 +521,17 @@ $('setLv').onclick=()=>{const q=level();$('lvR').value=q?Math.round(q.l/D.tank*1
 $('fLv').onsubmit=e=>{e.preventDefault();const k=num($('lvK').value);if(!(k>0)){toast('Indique le kilométrage');return}setOdo(k);D.box={p:$('lvR').value/16*100,km:k,t:Date.now(),m:true};$('dL').close();save();if(flush())save();toast('Niveau enregistré')};
 $('baA').oninput=e=>{D.vmin=+e.target.value;bar(e.target);save()};
 $('tyB').onclick=()=>{const n=Date.now(),o=D.tlog.at(-1);if(o&&!o.t1){if(n-o.t0<12e4){D.tlog=D.tlog.filter(x=>x!=o);D.del.push(o.id);toast('Annulé')}else{o.s=o.t1=n;o.k1=D.odo;toast('Pression remise, date notée')}}else{D.tlog=[...D.tlog,{id:'v'+n.toString(36),t0:n,k0:D.odo,s:n}].slice(-60);toast('Voyant noté')}save()};
+let am='f',ax=null;
+const aChip=()=>{const v=num($('aV').value);html('aQ',(am=='w'?[2400,1100,600]:[5,10]).map(x=>`<button type="button" data-v="${x}" aria-pressed="${x==v}">${fr(x)} ${am=='w'?'km':'L'}</button>`).join(''))};
+const aOpen=(m,x)=>{am=m;ax=x||null;set('dat',m=='w'?'Démarrage impossible dans…':x?'AdBlue ajouté':'AdBlue remis aujourd\'hui');set('aL',m=='w'?'Kilomètres affichés par la voiture':'Litres ajoutés');$('aV').value=m=='w'?'2400':String(x?x.l:10).replace('.',',');$('aX').hidden=!x;aChip();$('dA').showModal()};
+$('adF').onclick=()=>aOpen('f');$('adW').onclick=()=>aOpen('w');$('aV').oninput=aChip;
+$('aQ').onclick=e=>{const b=e.target.closest('[data-v]');if(b){$('aV').value=b.dataset.v;aChip()}};
+$('adH').onclick=e=>{const b=e.target.closest('[data-ad]');if(b)aOpen('f',D.alog.find(x=>x.id==b.dataset.ad))};
+arm($('aX'),()=>{if(D.aq&&ax==D.alog.at(-1)&&D.aq.t>=ax.t)D.aq=ax.ra!=null?{l:ax.ra*ADC()/100,r:ax.ra,o:ax.k,t:ax.t}:null;D.alog=D.alog.filter(y=>y.id!=ax.id);D.del.push(ax.id);$('dA').close();save();toast('Ajout supprimé')});
+$('fA').onsubmit=e=>{e.preventDefault();const v=num($('aV').value);if(am=='w'?!(v>=0&&v<=3000):!(v>0&&v<=D.atank+2)){toast(am=='w'?'Entre 0 et 3 000 km':'Vérifie les litres');return}
+ $('dA').close();if(am=='w'){adWarn(v);toast('Décompte lancé')}else if(ax){const d=v-ax.l;if(D.aq&&ax.id==D.alog.at(-1)?.id&&D.aq.r==null)D.aq.l=Math.min(D.atank,Math.max(0,D.aq.l+d));D.alog=D.alog.map(y=>y.id==ax.id?{...y,l:v,auto:false}:y);save();toast('Corrigé')}else{adFill(v);toast('AdBlue noté, '+fr(v)+' L')}};
 $('diag').onclick=async()=>{if(!live){toast('Connecte-toi d\'abord, moteur allumé');return}toast('Lecture en cours…');dg={l:[],n:0,o:0};await new Promise(ok=>{dg.ok=ok;setTimeout(ok,FW>=34?6000:100);if(FW>=34)send('diag=1')});
- const x='DIAG 208 fw'+FW+' run'+S.run+' rpm'+Math.round(S.rpm)+' kmh'+S.kmh+' odo'+(D.odo?Math.floor(D.odo):'?')+'\nscan '+JSON.stringify(scan)+'\nval '+JSON.stringify(Object.fromEntries(CK.map(k=>[k,S[k]])))+'\nautres '+dg.o+' trames '+dg.n+'\n'+dg.l.join('\n')+Object.entries(D.tsn||{}).map(([k,v])=>'\nPNEUS '+k+' '+iso(new Date(v.t))+' '+Object.entries(v.f).map(e=>e.join('.')).join(' ')).join('');dg=null;
+ const x='DIAG 208 fw'+FW+' run'+S.run+' rpm'+Math.round(S.rpm)+' kmh'+S.kmh+' odo'+(D.odo?Math.floor(D.odo):'?')+'\nscan '+JSON.stringify(scan)+'\nval '+JSON.stringify(Object.fromEntries(CK.map(k=>[k,S[k]])))+'\nadblue '+JSON.stringify(adRaw)+'\nautres '+dg.o+' trames '+dg.n+'\n'+dg.l.join('\n')+Object.entries(D.tsn||{}).map(([k,v])=>'\nPNEUS '+k+' '+iso(new Date(v.t))+' '+Object.entries(v.f).map(e=>e.join('.')).join(' ')).join('');dg=null;
  $('dgT').value=x;$('dD').showModal()};
 $('dgC').onclick=async()=>{try{await navigator.clipboard.writeText($('dgT').value);toast('Copié, colle-le à Claude')}catch(e){$('dgT').select();toast('Sélectionne le texte et copie-le')}};
 
