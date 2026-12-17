@@ -332,12 +332,12 @@ const adFill=l=>{const q=adb();adAdd(l);const e=D.alog.at(-1);if(q?.ex)e.ra=Math
 
 // --- boîtier Active Sound ---
 const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-const S={rpm:800,run:0,st:'lift',load:-1,mode:0,vol:80,eng:0,mute:0,flare:1300,cabin:3800,dyn:35,loud:16,idle:130,bus:0,cut:0};
+const S={rpm:800,run:0,st:'lift',load:-1,mode:0,vol:80,eng:0,mute:0,flare:1300,cabin:3800,dyn:35,loud:16,idle:130,fade:250,bus:0,cut:0};
 let names=['BMW E36 (6 cyl. en ligne 2.5)','Ferrari 458 (V8)','Lamborghini Murcielago SV (V12)','Lexus LFA (V10)'];
 let IDLE=800,LIM=4200,MAX=5000,dev=null,rx=null,live=false,buf='',editing=0,wanted=false,dec=new TextDecoder(),flareSim=0;
 const SETS=[
  {k:'flare',l:'Coup de gaz au démarrage',min:0,max:2500,step:50,f:v=>v==0?'Désactivé':'+'+v+' tr/min',p:'Le petit surrégime quand tu démarres.'},
- {k:'loud',l:'Présence',min:10,max:60,step:1,f:v=>fr(v/10,1)+'×',p:'1,6 = discret et réaliste. Plus haut = plus rugueux.'},
+ {k:'fade',l:'Arrêt du moteur',min:0,max:800,step:50,f:v=>v==0?'Coupure nette':'Fondu '+fr(v/1000,2)+' s',p:'L\'arrêt est toujours détecté tout de suite. 0 = coupure nette, sinon le son s\'éteint en douceur pendant ce temps.'},  {k:'loud',l:'Présence',min:10,max:60,step:1,f:v=>fr(v/10,1)+'×',p:'1,6 = discret et réaliste. Plus haut = plus rugueux.'},
  {k:'dyn',l:'Réaction à l\'accélérateur',min:0,max:80,step:1,f:v=>v+' %',p:'Écart de volume entre croisière et pied au plancher.'},
  {k:'cabin',l:'Étouffement habitacle',min:2000,max:8000,step:100,f:v=>v>=8000?'Aucun':fr(v/1000,1)+' kHz',p:'Plus bas = son plus feutré.'},
  {k:'idle',l:'Ralenti',min:50,max:250,step:5,f:v=>fr(v/100,2)+'×',p:'Présence du son moteur au ralenti.'}];
@@ -481,7 +481,7 @@ const send=async c=>{if(!live){toast('Connecte-toi d\'abord à la voiture');retu
 const thr={},sendT=(k,v)=>{editing=Date.now()+900;clearTimeout(thr[k]);if(live)thr[k]=setTimeout(()=>send(k+'='+v),70)};
 let lt=0,ls=0,wasRun=0,scan=null,codes=null,Ct=0,hotAt=0;
 const CK=['kmb','map','lh','volt','eau','huile','air','fuel','mil','odo','ext','baro'];
-const car=d=>{const f=S.fuel;for(const k of CK)S[k]=d[k];S.lhe=d.lhe;if(d.lhe&&S.lh!=null)S.lh*=KC();Ct=Date.now();S.fs=0;if(d.fuel!=null)D.niv=true;if(d.fuel!=null&&f>=0)S.fuel=f*.9+d.fuel*.1;if(d.fuel==null)native();if(d.odo>0)D.odo=d.odo;else if(d.kmb!=null&&D.odo!=null){if(D.kb&&d.kmb>=D.kb.k)D.odo=Math.max(D.odo,D.kb.o+d.kmb-D.kb.k);else D.kb={k:d.kmb,o:D.odo}}
+const car=d=>{const f=S.fuel;for(const k of CK)S[k]=d[k];S.lhe=d.lhe;S.r8=d.r8;S.r8ok=d.r8ok;if(d.lhe&&S.lh!=null)S.lh*=KC();Ct=Date.now();S.fs=0;if(d.fuel!=null)D.niv=true;if(d.fuel!=null&&f>=0)S.fuel=f*.9+d.fuel*.1;if(d.fuel==null)native();if(d.odo>0)D.odo=d.odo;else if(d.kmb!=null&&D.odo!=null){if(D.kb&&d.kmb>=D.kb.k)D.odo=Math.max(D.odo,D.kb.o+d.kmb-D.kb.k);else D.kb={k:d.kmb,o:D.odo}}
  if(d.eau>=112&&Date.now()-hotAt>60000){hotAt=Date.now();toast('Moteur très chaud : arrête-toi dès que possible')}};
 const stale=()=>{if(Ct&&Date.now()-Ct>8000){Ct=0;for(const k of CK)delete S[k]}};
 const trip=dt=>{const n=Date.now();if(D.trip&&n-D.trip.n>6e5){if(D.trip.km>.3&&FW<33)D.trips=[D.trip,...D.trips||[]].slice(0,1000);D.trip=null}
@@ -499,12 +499,12 @@ $('conn').onclick=async()=>{if(live){wanted=false;try{dev.gatt.disconnect()}catc
  try{if(!dev){dev=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]}],optionalServices:[NUS]});dev.addEventListener('gattserverdisconnected',onDrop)}wanted=true;await link();toast('Connectée à P208_II')}catch(e){wanted=false;toast(e.name=='NotFoundError'?'Aucun boîtier choisi':'Connexion impossible : la voiture est-elle ouverte ?')}};
 
 // --- journal ---
-const EVT={1:['Moteur arrêté','normal, son coupé volontairement',''],2:['Faux arrêt','le boîtier a cru le moteur coupé','bad'],3:['Relais coupés','calculateur muet depuis 15 s','warn'],4:['Baisse de tension','le 5 V a chuté, le boîtier a redémarré','bad'],5:['Plantage du programme','le boîtier a redémarré','bad'],6:['Programme bloqué','le boîtier a redémarré','bad'],7:['Courant coupé puis revenu','faux contact, fusible, ou branchement au PC','bad'],8:['Raté audio','le son a sauté un instant','warn'],9:['Moteur démarré','',''],10:['Apprentissage de l\'arrêt','',''],11:['Signature d\'arrêt','','']};
-const WHY={1:'trames moteur disparues',2:'calculateur muet',3:'régime à 0',4:'signature d\'arrêt'},mmss=s=>Math.floor(s/60)+' min '+String(s%60).padStart(2,'0');
+const EVT={1:['Moteur arrêté','normal, son coupé volontairement',''],2:['Faux arrêt','le boîtier a cru le moteur coupé','bad'],3:['Relais coupés','calculateur muet depuis 15 s','warn'],4:['Baisse de tension','le 5 V a chuté, le boîtier a redémarré','bad'],5:['Plantage du programme','le boîtier a redémarré','bad'],6:['Programme bloqué','le boîtier a redémarré','bad'],7:['Courant coupé puis revenu','faux contact, fusible, ou branchement au PC','bad'],8:['Raté audio','le son a sauté un instant','warn'],9:['Moteur démarré','',''],10:['Apprentissage de l\'arrêt','',''],11:['Signature d\'arrêt','',''],12:['Son coupé puis revenu','calculateur muet un instant au ralenti (coupure nette annulée)','warn'],13:['Régime lu en direct','','']};
+const WHY={1:'trames moteur disparues',2:'calculateur muet',3:'régime à 0',4:'signature d\'arrêt',5:'régime direct à 0'},mmss=s=>Math.floor(s/60)+' min '+String(s%60).padStart(2,'0');
 const renderEv=d=>{const n=(...k)=>d.l.filter(e=>k.includes(e[0])).length;html('evsum',[['Arrêts',n(1)],['Faux arrêts',n(2)],['Coupures',n(4,7)],['Plantages',n(5,6)],['Ratés audio',n(8)]].map(([a,b])=>`<div class="k"><b class="n">${b}</b><span>${a}</span></div>`).join(''));
  let last=-1,h='';for(const[t,det,rv,sec,rpm,sil]of d.l.slice().reverse()){const e=EVT[t]||['Événement '+t,'',''];if(rv!==last){last=rv;h+=`<p class="m" style="padding:12px 0 4px">${rv==d.rv?'Réveil en cours':'Réveil n° '+esc(rv)}</p>`}
-  let s=e[1];if(t==1&&WHY[det])s='normal ('+WHY[det]+')';if(t==2&&WHY[det])s+=' ('+WHY[det]+(sil?', silence '+fr(sil/1000,2)+' s':'')+')';
-  if(t==5){const L=['?','début','bus CAN','veille','conduite','régime','Bluetooth','boutons','affichage','fin'],A=['attente','calcul du son','envoi du son'];s='étape : '+(L[det>>4]||det>>4)+' / son : '+(A[det&15]||det&15)}
+  let s=e[1];if(t==1&&WHY[det])s='normal ('+WHY[det]+')';if(t==2&&WHY[det])s+=' ('+WHY[det]+(sil?', silence '+fr(sil/1000,2)+' s':'')+')';if(t==13)s=det?'trame 0x208 vérifiée : arrêt net, aucune coupure au ralenti':'trame 0x208 refusée : ancien système';
+  if(t==5||t==6&&det){const L=['?','début','bus CAN','veille','conduite','régime','Bluetooth','boutons','affichage','fin'],A=['attente','calcul du son','envoi du son'];s='étape : '+(L[det>>4]||det>>4)+' / son : '+(A[det&15]||det&15)}
   if(t==11)s=det==3?'désactivée : elle bougeait en roulant (arrêt en 0,7 s)':det>=2?'confirmée : arrêt instantané actif':'trouvée, à confirmer au prochain arrêt';if(t==10)s=det?det+' trame(s) repérée(s), arrêt rapide actif':'aucune trame trouvée, arrêt en 1 s';if(t==9&&det==1)s='en roulant (après une coupure)';
   h+=`<div class="ln n ${e[2]}"><div><b>${esc(e[0])}</b><span>${esc([s,rpm&&rpm+' tr/min'].filter(Boolean).join(' · '))}</span></div><em class="no">${mmss(sec)}</em></div>`}
  html('evs',h||'<p class="m" style="padding:10px 0">Aucun événement enregistré.</p>')};
@@ -550,7 +550,7 @@ arm($('aX'),()=>{if(D.aq&&ax==D.alog.at(-1)&&D.aq.t>=ax.t)D.aq=ax.ra!=null?{l:ax
 $('fA').onsubmit=e=>{e.preventDefault();const v=num($('aV').value);if(am=='w'?!(v>=0&&v<=3000):!(v>0&&v<=D.atank+2)){toast(am=='w'?'Entre 0 et 3 000 km':'Vérifie les litres');return}
  $('dA').close();if(am=='w'){adWarn(v);toast('Décompte lancé')}else if(ax){const d=v-ax.l;if(D.aq&&ax.id==D.alog.at(-1)?.id&&D.aq.r==null)D.aq.l=Math.min(D.atank,Math.max(0,D.aq.l+d));D.alog=D.alog.map(y=>y.id==ax.id?{...y,l:v,auto:false}:y);save();toast('Corrigé')}else{adFill(v);toast('AdBlue noté, '+fr(v)+' L')}};
 $('diag').onclick=async()=>{if(!live){toast('Connecte-toi d\'abord, moteur allumé');return}toast('Lecture en cours…');dg={l:[],n:0,o:0};await new Promise(ok=>{dg.ok=ok;setTimeout(ok,FW>=34?6000:100);if(FW>=34)send('diag=1')});
- const x='DIAG 208 fw'+FW+' run'+S.run+' rpm'+Math.round(S.rpm)+' kmh'+S.kmh+' odo'+(D.odo?Math.floor(D.odo):'?')+'\nscan '+JSON.stringify(scan)+'\nval '+JSON.stringify(Object.fromEntries(CK.map(k=>[k,S[k]])))+'\nadblue '+JSON.stringify(adRaw)+'\nautres '+dg.o+' trames '+dg.n+'\n'+dg.l.join('\n')+Object.entries(D.tsn||{}).map(([k,v])=>'\nPNEUS '+k+' '+iso(new Date(v.t))+' '+Object.entries(v.f).map(e=>e.join('.')).join(' ')).join('');dg=null;
+ const x='DIAG 208 fw'+FW+' run'+S.run+' rpm'+Math.round(S.rpm)+' kmh'+S.kmh+' odo'+(D.odo?Math.floor(D.odo):'?')+' r8 '+S.r8+'/'+S.r8ok+'\nscan '+JSON.stringify(scan)+'\nval '+JSON.stringify(Object.fromEntries(CK.map(k=>[k,S[k]])))+'\nadblue '+JSON.stringify(adRaw)+'\nautres '+dg.o+' trames '+dg.n+'\n'+dg.l.join('\n')+Object.entries(D.tsn||{}).map(([k,v])=>'\nPNEUS '+k+' '+iso(new Date(v.t))+' '+Object.entries(v.f).map(e=>e.join('.')).join(' ')).join('');dg=null;
  $('dgT').value=x;$('dD').showModal()};
 $('dgC').onclick=async()=>{try{await navigator.clipboard.writeText($('dgT').value);toast('Copié, colle-le à Claude')}catch(e){$('dgT').select();toast('Sélectionne le texte et copie-le')}};
 
